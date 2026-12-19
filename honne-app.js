@@ -36,6 +36,7 @@ const BOT_X_URL=window.HONNE_CONFIG.botXUrl||'';
 const HERO_FINDER_URL=window.HONNE_CONFIG.heroFinderUrl||'';
 const LOCAL=location.protocol==='file:';let posts=LOCAL?initialPosts:[];
 let source=LOCAL?'sample':'pending',loading=false,lastSuccess='';
+let postRowIssues=[],postFetchProblem='';
 let connectionMessage=location.protocol==='file:'?'ローカル試作：直接取得はCORS制限が確認済みです。内蔵の架空45件で操作を確認できます。':'接続待ち。公開シートの取得を開始します。',connectionError=false;
 async function fetchPublishedCsv(csvUrl,decode){
  const controller=new AbortController();
@@ -50,21 +51,34 @@ async function fetchPublishedCsv(csvUrl,decode){
   return decode(content);
  }finally{clearTimeout(timer)}
 }
-function fetchSheetRows(){return fetchPublishedCsv(SHEET_CSV_URL,decodePosts)}
+function fetchSheetRows(){return fetchPublishedCsv(SHEET_CSV_URL,decodePostsReport)}
+function describePostFetchProblem(e){
+ if(e?.name==='AbortError')return '通信がタイムアウトしました。時間をおいて再読み込みしてください。';
+ const m=String(e?.message||'');
+ if(/^通信エラー HTTP \d{3}$/.test(m))return m+'。公開用シートの公開設定も確認してください。';
+ if([
+  '公開CSV URLの形式が違います','取得可能なデータ量を超えています。','公開CSVではなくウェブページが返されました。公開設定を確認してください。',
+  '1行目は「本音番号,掲載日,本音,管理人の自我」の4項目にしてください。',
+  '公開用CSVの見出しに余分な項目があります。A〜D列だけにしてください。',
+  'CSVの引用符の後に不正な文字があります。','CSVの引用符の位置が不正です。','CSVの引用符が閉じられていません。'
+ ].includes(m))return m;
+ if(e?.name==='TypeError'||/failed to fetch|load failed|networkerror/i.test(m))return '公開CSVへの通信に失敗しました。通信状況とスプレッドシートのウェブ公開設定を確認してください。';
+ return '公開CSVを読み込めませんでした。シートの公開設定と見出しを確認してください。';
+}
 async function refreshSheet(){
  if(loading)return;
- loading=true;connectionError=false;connectionMessage='スプレッドシートから読み込み中…';render();
+ loading=true;connectionError=false;postFetchProblem='';connectionMessage='スプレッドシートから読み込み中…';render();
  try{
   const next=await fetchSheetRows();
   if(source!=='sheet'){saved=new Set(storage.get('hon-v07-live-bookmarks',[]));page=1}
-  posts=next;source='sheet';
+  posts=next.posts;postRowIssues=next.issues;source='sheet';
   lastSuccess=new Date().toLocaleString('ja-JP');
-  connectionMessage=posts.length+'件を取得しました。最終取得 '+lastSuccess;
+  connectionMessage=posts.length+'件を取得しました。'+(postRowIssues.length?' '+postRowIssues.length+'行を除外しました。':'')+' 最終取得 '+lastSuccess;
   importStatus='CSVファイルも端末内で読み込み可能です。';
   importError=false;
  }catch(e){
   connectionError=true;
-  const reason=e.name==='AbortError'?'通信がタイムアウトしました。':e.message;
+  const reason=describePostFetchProblem(e);postFetchProblem=reason;postRowIssues=[];
   if(!LOCAL){posts=[];source='error';connectionMessage='自動取得に失敗しました：'+reason+'\n投稿は表示せず、再取得をお待ちしています。'}else{connectionMessage='自動取得に失敗しました：'+reason+'\nローカル試作の内蔵・手動データを表示しています。'}
  }finally{loading=false;render()}
 }
@@ -87,29 +101,47 @@ function parseCSV(input){
  if(field!==''||row.length||closed)pushRow();
  return rows;
 }
-function decodePosts(text){
+// 公開データは有効な行だけを表示し、入力不備のある行を個別に報告する。
+function decodePostsReport(text){
+ if(/^\s*(?:<!doctype\s+html|<html(?:\s|>))/i.test(text.replace(/^\uFEFF/,'')))throw new Error('公開CSVではなくウェブページが返されました。公開設定を確認してください。');
  const rows=parseCSV(text);
  const header=['本音番号','掲載日','本音','管理人の自我'];
- if(!rows.length||rows[0].length!==4||header.some((v,i)=>rows[0][i].trim()!==v))throw new Error('1行目は「本音番号,掲載日,本音,管理人の自我」の4項目にしてください。');
- const result=[],ids=new Set(),errors=[];
+ if(!rows.length||rows[0].length<4||header.some((v,i)=>rows[0][i].trim()!==v))throw new Error('1行目は「本音番号,掲載日,本音,管理人の自我」の4項目にしてください。');
+ if(rows[0].slice(4).some(v=>v.trim()))throw new Error('公開用CSVの見出しに余分な項目があります。A〜D列だけにしてください。');
+ const idOf=raw=>/^\d{1,12}$/.test(raw)&&Number(raw)>0?String(Number(raw)).padStart(4,'0'):null;
+ const idCounts=new Map();
+ // 番号の衝突は片方を勝手に選ばない。重複した番号の全行を除外する。
+ for(const r of rows.slice(1)){
+  const id=idOf((r[0]||'').trim());if(id)idCounts.set(id,(idCounts.get(id)||0)+1);
+ }
+ const result=[],issues=[];
  for(let i=1;i<rows.length;i++){
   const r=rows[i],n=i+1;
   if(r.every(v=>v.trim()===''))continue;
-  if(r.length!==4){errors.push(n+'行目：列数が4ではありません。');continue}
-  const rawId=r[0].trim(),rawDate=r[1].trim(),body=r[2],comment=r[3];
-  if(!/^\d{1,12}$/.test(rawId)||Number(rawId)<1){errors.push(n+'行目：本音番号は1以上の整数にしてください。');continue}
-  const id=String(Number(rawId)).padStart(4,'0');
-  if(ids.has(id)){errors.push(n+'行目：本音番号 '+id+' が重複しています。');continue}
+  const reasons=[],rawId=(r[0]||'').trim(),rawDate=(r[1]||'').trim(),body=r[2]||'',comment=r[3]||'';
+  if(r.slice(4).some(v=>v.trim()))reasons.push('E列以降に入力があります（A〜D列だけにしてください）');
+  const id=idOf(rawId);
+  if(!id)reasons.push('A列：本音番号は1以上の整数にしてください');
+  else if(idCounts.get(id)>1)reasons.push('A列：本音番号が重複しています（該当番号の全行を除外）');
   const m=rawDate.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
-  if(!m){errors.push(n+'行目：掲載日は YYYY/MM/DD 形式にしてください。');continue}
-  const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]),dateObj=new Date(Date.UTC(y,mo-1,d));
-  if(y<1000||y>9999||dateObj.getUTCFullYear()!==y||dateObj.getUTCMonth()!==mo-1||dateObj.getUTCDate()!==d){errors.push(n+'行目：掲載日が存在しない日付です。');continue}
-  if(!body.trim()){errors.push(n+'行目：本音が空欄です。');continue}
-  ids.add(id);result.push({id,date:m[1]+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0'),body,comment});
+  let date='';
+  if(!m)reasons.push('B列：掲載日は YYYY/MM/DD 形式にしてください');
+  else{
+   const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]),dt=new Date(Date.UTC(y,mo-1,d));
+   if(y<1000||y>9999||dt.getUTCFullYear()!==y||dt.getUTCMonth()!==mo-1||dt.getUTCDate()!==d)reasons.push('B列：存在しない日付です');
+   else date=m[1]+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  }
+  if(!body.trim())reasons.push('C列：本音の本文が空欄です');
+  if(reasons.length){issues.push({row:n,reason:reasons.join('／')});continue}
+  result.push({id,date,body,comment});
  }
- if(errors.length)throw new Error(errors.slice(0,8).join('\n')+(errors.length>8?'\nほか '+(errors.length-8)+' 件':''));
- // ヘッダーのみの場合は、公開投稿0件として正常に扱う。
- return result.sort((a,b)=>Number(b.id)-Number(a.id));
+ return {posts:result.sort((a,b)=>Number(b.id)-Number(a.id)),issues};
+}
+function decodePosts(text){
+ // ローカルCSVの手動インポートは従来通り検査し、不備がある場合は以前の表示を維持。
+ const report=decodePostsReport(text);
+ if(report.issues.length)throw new Error(report.issues.slice(0,8).map(x=>x.row+'行目：'+x.reason).join('\n')+(report.issues.length>8?'\nほか '+(report.issues.length-8)+'行':''));
+ return report.posts;
 }
 function decodeDeletions(text){
  const rows=parseCSV(text),head=rows[0]?.map(v=>v.trim())||[];
@@ -147,7 +179,7 @@ function importPanel(){
  const file=el('input');file.type='file';file.accept='.csv,text/csv';file.hidden=true;
  const pick=btn('CSVを選択',null,'import-btn',()=>file.click());pick.disabled=loading;
  const status=el('p','import-status'+(importError?' error':''),importStatus);status.setAttribute('role','status');
- file.onchange=async()=>{const f=file.files[0];if(!f)return;try{if(f.size>5*1024*1024)throw new Error('試作の上限は5MBです。');const next=decodePosts(await f.text());posts=next;source='csv';connectionError=false;connectionMessage='手動CSV表示中。シートを更新するとオンラインデータに切り替わります。';importStatus=next.length+'件を読み込みました。端末内の試作のみ反映されています。';importError=false;view='home';listView='home';search='';page=1;saved=new Set();history.replaceState(null,'',location.href.split('#')[0]);render();}catch(e){importStatus='読み込みできませんでした。以前の表示を維持します。\n'+e.message;importError=true;status.textContent=importStatus;status.classList.add('error');file.value='';}};
+ file.onchange=async()=>{const f=file.files[0];if(!f)return;try{if(f.size>5*1024*1024)throw new Error('試作の上限は5MBです。');const next=decodePosts(await f.text());posts=next;source='csv';connectionError=false;postRowIssues=[];postFetchProblem='';connectionMessage='手動CSV表示中。シートを更新するとオンラインデータに切り替わります。';importStatus=next.length+'件を読み込みました。端末内の試作のみ反映されています。';importError=false;view='home';listView='home';search='';page=1;saved=new Set();history.replaceState(null,'',location.href.split('#')[0]);render();}catch(e){importStatus='読み込みできませんでした。以前の表示を維持します。\n'+e.message;importError=true;status.textContent=importStatus;status.classList.add('error');file.value='';}};
  if(LOCAL){top.append(pick,file);panel.append(top,connection,status)}else panel.append(top,connection);return panel;
 }
 const storage={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
@@ -360,6 +392,7 @@ function deletionPanel(){
 }
 // 配布した版の主な変更だけを記載する。
 const UPDATE_LOG=Object.freeze([
+ {version:'v0.9.0',date:'2026/12/20',items:['一部の投稿に入力不備があるとき、正常な投稿は引き続き表示するよう改善。','読み込み失敗・入力不備の原因と行番号を確認できるように変更。']},
  {version:'v0.8.9',date:'2026/12/20',items:['iPhone・Android・パソコンそれぞれの画像保存とXへの添付手順を追加。']},
  {version:'v0.8.8',date:'2026/12/20',items:['画像の保存からXでの引用・画像添付までの手順を、共有画面で分かりやすく案内。']},
  {version:'v0.8.7',date:'2026/12/20',items:['スマホの共有メニューから画像を保存できる機能を追加。','画像プレビューの長押し保存に対応し、従来のファイル保存も維持。']},
@@ -419,9 +452,25 @@ function renderDetail(id){const main=document.getElementById('main');const top=e
   for(const [label,j] of [['← 前の本音',i+1],['次の本音 →',i-1]]){const b=btn(label,null,'',()=>{history.pushState(null,'','#post-'+posts[j].id);render();window.scrollTo(0,0)});b.disabled=!posts[j];n.append(b)}main.append(n);
  }
 }
+function postDataNotice(){
+ if(connectionError){
+  const error=el('section','public-error');error.setAttribute('role','status');
+  error.append(el('strong','','本音を取得できませんでした'),el('p','','原因：'+(postFetchProblem||'公開CSVを読み込めませんでした。')),btn('再読み込み',null,'import-btn',refreshSheet));return error;
+ }
+ if(postRowIssues.length){
+  const warning=el('section','public-error post-row-warning');warning.setAttribute('role','status');
+  warning.append(el('strong','','一部の投稿を読み込めませんでした'),el('p','',posts.length+'件の正常な本音を表示しています。入力不備のある '+postRowIssues.length+'行を除外しました。'));
+  const details=el('details','post-row-details');details.append(el('summary','','管理人向け：入力を確認する行'));
+  const list=el('ul','post-row-list');
+  for(const r of postRowIssues.slice(0,100))list.append(el('li','',r.row+'行目：'+r.reason));
+  details.append(list);if(postRowIssues.length>100)details.append(el('p','','ほか '+(postRowIssues.length-100)+'行。修正後に再読み込みしてください。'));
+  warning.append(details,btn('再読み込み',null,'import-btn',refreshSheet));return warning;
+ }
+ return null;
+}
 function render(){const m=document.getElementById('main');m.replaceChildren();document.getElementById('count').textContent=posts.length+'件';document.getElementById('source-status').textContent=source==='sheet'?'現在の掲載数':source==='csv'?'端末内のCSV':source==='sample'?'架空サンプル':source==='pending'?'取得中':'取得できませんでした';const reload=document.getElementById('reload-posts');reload.disabled=loading;reload.textContent=loading?'取得中':'更新';
  document.getElementById('local-preview-tag').hidden=!LOCAL;
- if(LOCAL)m.append(importPanel());else if(connectionError){const error=el('section','public-error');error.setAttribute('role','status');error.append(el('p','','本音を読み込めませんでした。時間をおいて再度お試しください。'),btn('再読み込み',null,'import-btn',refreshSheet));m.append(error)}const match=location.hash.match(/^#post-(\d{4,})$/);if(match){if(view!=='detail')listView=view;view='detail';renderDetail(match[1])}else{if(view==='detail')view=listView;renderList()}if(['sheet','csv','sample'].includes(source)&&!activeRandomTrail())m.append(randomHistoryPanel());m.append(footer());renderNav()}
+ if(LOCAL)m.append(importPanel());else{const notice=postDataNotice();if(notice)m.append(notice)}const match=location.hash.match(/^#post-(\d{4,})$/);if(match){if(view!=='detail')listView=view;view='detail';renderDetail(match[1])}else{if(view==='detail')view=listView;renderList()}if(['sheet','csv','sample'].includes(source)&&!activeRandomTrail())m.append(randomHistoryPanel());m.append(footer());renderNav()}
 document.addEventListener('pointerdown',e=>{const area=document.querySelector('.search-area');if(area&&!area.contains(e.target)){const d=area.querySelector('.search-dropdown');if(d)d.hidden=true;area.querySelector('.search-open')?.setAttribute('aria-expanded','false')}});window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});window.addEventListener('popstate',render);document.getElementById('brand').onclick=()=>{view='home';listView='home';search='';page=1;history.pushState(null,'',location.href.split('#')[0]);render();window.scrollTo(0,0)};
 function wrapText(ctx,str,maxWidth){const lines=[];const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'grapheme'}):null;for(const raw of str.split('\n')){let line='';const seq=segmenter?Array.from(segmenter.segment(raw),x=>x.segment):Array.from(raw);for(const ch of seq){if(line&&ctx.measureText(line+ch).width>maxWidth){lines.push(line);line=ch}else line+=ch}lines.push(line)}return lines}
 // 本音本文と任意の管理人コメントを独立した種類の行として配置する。
