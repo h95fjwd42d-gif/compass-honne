@@ -161,8 +161,65 @@ function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t
 function theme(){document.documentElement.dataset.theme=dark?'dark':'light';const b=document.getElementById('theme');b.innerHTML=icon(dark?'sun':'moon');b.setAttribute('aria-label',dark?'ライトモードに切り替え':'ダークモードに切り替え')}
 theme();document.getElementById('theme').onclick=()=>{dark=!dark;storage.set('hon-demo-theme',dark?'dark':'light');theme()};
 document.getElementById('count').textContent=posts.length+'件';
+// ランダム遭遇履歴：通常閲覧・検索には影響しない。公開用とローカル確認用は分離。
+const randomMemory=Object.create(null),randomWriteFailed=Object.create(null);
+function randomHistoryKey(){return 'compass-honne-random-v1-'+(source==='sheet'?'live':source==='csv'?'csv':'demo')}
+function readRandomState(key){
+ const fallback=randomMemory[key]||{seen:[],last:null};
+ return randomWriteFailed[key]?fallback:storage.get(key,fallback);
+}
+function writeRandomState(key,state){
+ randomMemory[key]=state;
+ const persisted=storage.set(key,state);
+ randomWriteFailed[key]=!persisted;
+ return persisted;
+}
+function getRandomProgress(data,state){
+ const seen=new Set(Array.isArray(state?.seen)?state.seen:[]);
+ return {encountered:data.filter(p=>seen.has(p.id)).length,total:data.length,hasHistory:seen.size>0||!!state?.last};
+}
+function resetRandomHistory(){
+ const key=randomHistoryKey(),state=readRandomState(key);
+ if(!getRandomProgress(posts,state).hasHistory)return;
+ if(!window.confirm('ランダムで遭遇した履歴をすべて削除しますか？\n保存済みの本音や検索履歴は削除されません。'))return;
+ const persisted=writeRandomState(key,{seen:[],last:null});
+ render();
+ toast(persisted?'ランダム履歴をリセットしました':'ランダム履歴をリセットしました（現在の画面内のみ）');
+}
+function randomHistoryPanel(){
+ const state=readRandomState(randomHistoryKey()),progress=getRandomProgress(posts,state);
+ const panel=el('section','random-history');panel.setAttribute('aria-label','ランダム遭遇履歴');
+ const info=el('div','random-history-info');info.append(el('strong','','ランダム遭遇履歴'),el('small','',progress.encountered+' / '+progress.total+'件に遭遇済み'));
+ const reset=btn('履歴をリセット',null,'random-reset',resetRandomHistory);reset.disabled=!progress.hasHistory;
+ panel.append(info,reset);return panel;
+}
+function chooseUnseenPost(data,state,random=Math.random){
+ if(!data.length)return null;
+ const history=Array.isArray(state?.seen)?state.seen.filter(x=>typeof x==='string'&&/^\d{4,12}$/.test(x)):[];
+ const seen=new Set(history);
+ let pool=data.filter(p=>!seen.has(p.id)),cycleReset=false;
+ if(!pool.length){
+  cycleReset=true;seen.clear();
+  // 次の一周では、ひとつ前の本音と連続しないようにする（2件以上の場合）。
+  const withoutLast=data.filter(p=>p.id!==state?.last);
+  pool=withoutLast.length?withoutLast:data;
+ }
+ const post=pool[Math.floor(random()*pool.length)];
+ seen.add(post.id);
+ return {post,state:{seen:[...seen],last:post.id},cycleReset};
+}
+function openRandomPost(){
+ if(!posts.length){toast('本音がありません。');return}
+ const key=randomHistoryKey(),state=readRandomState(key);
+ const next=chooseUnseenPost(posts,state);
+ if(!next)return;
+ writeRandomState(key,next.state);
+ if(next.cycleReset)toast('全件に遭遇しました。次の一周を開始します。');
+ const nextHash='#post-'+next.post.id;
+ if(location.hash===nextHash){render();window.scrollTo(0,0)}else location.hash=nextHash;
+}
 const navItems=[['home','home','ホーム'],['random','shuffle','ランダム'],['saved','bookmark','保存済み'],['submit','send','本音を送る']];
-function renderNav(){for(const id of ['desktop-nav','mobile-nav']){const nav=document.getElementById(id);nav.replaceChildren();for(const [key,ic,label] of navItems){const b=btn(label,ic,'nav-btn'+(view===key?' active':''),()=>{if(key==='random'){if(!posts.length){toast('本音がありません。');return}const p=posts[Math.floor(Math.random()*posts.length)];location.hash='post-'+p.id}else if(key==='submit'){openForm()}else{view=key;listView=key;search='';page=1;if(location.hash){history.pushState(null,'',location.href.split('#')[0])}render();window.scrollTo(0,0)}});b.append(el('span','',label));nav.append(b)}}}
+function renderNav(){for(const id of ['desktop-nav','mobile-nav']){const nav=document.getElementById(id);nav.replaceChildren();for(const [key,ic,label] of navItems){const b=btn(label,ic,'nav-btn'+(view===key?' active':''),()=>{if(key==='random'){openRandomPost()}else if(key==='submit'){openForm()}else{view=key;listView=key;search='';page=1;if(location.hash){history.pushState(null,'',location.href.split('#')[0])}render();window.scrollTo(0,0)}});b.append(el('span','',label));nav.append(b)}}}
 function localLink(id,href=location.href){const u=new URL(href);u.search='';u.hash='';if(u.pathname.endsWith('/index.html'))u.pathname=u.pathname.slice(0,-10);u.hash='post-'+id;return u.href}
 async function copyText(t){if(location.protocol==='file:'){toast('ローカル確認中は共有用URLを取得できません。');return}try{await navigator.clipboard.writeText(t);toast('個別URLをコピーしました')}catch{const ta=el('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0;left:0;top:0';document.body.append(ta);ta.select();const ok=document.execCommand('copy');ta.remove();toast(ok?'個別URLをコピーしました':'コピーできませんでした')}}
 function toggleSaved(id,b){if(saved.has(id))saved.delete(id);else saved.add(id);let persisted=source==='sheet'?storage.set('hon-v07-live-bookmarks',[...saved]):source==='sample'&&storage.set('hon-demo-bookmarks',[...saved]);const isSaved=saved.has(id);b.classList.toggle('saved',isSaved);b.innerHTML=icon(isSaved?'saved':'bookmark');b.setAttribute('aria-label',isSaved?'保存を解除':'本音を保存');b.setAttribute('aria-pressed',String(isSaved));toast((isSaved?'保存しました':'保存を解除しました')+(persisted?'':'（現在の画面内のみ）'));if(view==='saved')render()}
@@ -294,7 +351,7 @@ function footer(){
 function renderDetail(id){const main=document.getElementById('main');const top=el('div','detail-top');const back=btn('一覧へ戻る','left','back',()=>{history.pushState(null,'',location.href.split('#')[0]);view=listView;render();window.scrollTo(0,0)});back.append(el('span','','一覧へ戻る'));top.append(back);main.append(top);const p=posts.find(x=>x.id===id);if(!p){const e=el('div','empty');e.append(el('strong','',source==='pending'?'本音を取得中…':source==='error'?'本音を取得できませんでした':'本音が見つかりません'),el('span','',source==='pending'?'しばらくお待ちください。':source==='error'?'再取得してください。':'指定の本音は存在しないか、掲載されていません。'));main.append(e);return}main.append(makePost(p,true));if(REPORT_FORM_URL)main.append(publicLink('No.'+p.id+' の通報・削除依頼',REPORT_FORM_URL,'report-detail'));const n=el('div','detail-nav');const i=posts.indexOf(p);for(const [label,j] of [['← 前の本音',i+1],['次の本音 →',i-1]]){const b=btn(label,null,'',()=>location.hash='post-'+posts[j].id);b.disabled=!posts[j];n.append(b)}main.append(n)}
 function render(){const m=document.getElementById('main');m.replaceChildren();document.getElementById('count').textContent=posts.length+'件';document.getElementById('source-status').textContent=source==='sheet'?'現在の掲載数':source==='csv'?'端末内のCSV':source==='sample'?'架空サンプル':source==='pending'?'取得中':'取得できませんでした';const reload=document.getElementById('reload-posts');reload.disabled=loading;reload.textContent=loading?'取得中':'更新';
  document.getElementById('local-preview-tag').hidden=!LOCAL;
- if(LOCAL)m.append(importPanel());else if(connectionError){const error=el('section','public-error');error.setAttribute('role','status');error.append(el('p','','本音を読み込めませんでした。時間をおいて再度お試しください。'),btn('再読み込み',null,'import-btn',refreshSheet));m.append(error)}const match=location.hash.match(/^#post-(\d{4,})$/);if(match){if(view!=='detail')listView=view;view='detail';renderDetail(match[1])}else{if(view==='detail')view=listView;renderList()}m.append(footer());renderNav()}
+ if(LOCAL)m.append(importPanel());else if(connectionError){const error=el('section','public-error');error.setAttribute('role','status');error.append(el('p','','本音を読み込めませんでした。時間をおいて再度お試しください。'),btn('再読み込み',null,'import-btn',refreshSheet));m.append(error)}const match=location.hash.match(/^#post-(\d{4,})$/);if(match){if(view!=='detail')listView=view;view='detail';renderDetail(match[1])}else{if(view==='detail')view=listView;renderList()}if(['sheet','csv','sample'].includes(source))m.append(randomHistoryPanel());m.append(footer());renderNav()}
 document.addEventListener('pointerdown',e=>{const area=document.querySelector('.search-area');if(area&&!area.contains(e.target)){const d=area.querySelector('.search-dropdown');if(d)d.hidden=true;area.querySelector('.search-open')?.setAttribute('aria-expanded','false')}});window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});window.addEventListener('popstate',render);document.getElementById('brand').onclick=()=>{view='home';listView='home';search='';page=1;history.pushState(null,'',location.href.split('#')[0]);render();window.scrollTo(0,0)};
 function wrapText(ctx,str,maxWidth){const lines=[];const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'grapheme'}):null;for(const raw of str.split('\n')){let line='';const seq=segmenter?Array.from(segmenter.segment(raw),x=>x.segment):Array.from(raw);for(const ch of seq){if(line&&ctx.measureText(line+ch).width>maxWidth){lines.push(line);line=ch}else line+=ch}lines.push(line)}return lines}
 function generateImages(p){const W=960,pad=62,lineH=49,font='32px system-ui, "Noto Sans JP", Meiryo, sans-serif';const scratch=document.createElement('canvas');const c=scratch.getContext('2d');c.font=font;const lines=wrapText(c,p.body,W-2*pad);const perPage=21;const pages=[];for(let i=0;i<lines.length;i+=perPage)pages.push(lines.slice(i,i+perPage));return pages.map((page,i)=>{const cv=document.createElement('canvas');cv.width=W;cv.height=Math.max(490,200+page.length*lineH+104);const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,cv.height);ctx.fillStyle='#16796e';ctx.fillRect(0,0,12,cv.height);ctx.fillStyle='#16796e';ctx.font='bold 25px system-ui, Meiryo, sans-serif';ctx.fillText('コンパス本音bot',pad,70);ctx.fillStyle='#667085';ctx.font='22px system-ui, Meiryo, sans-serif';ctx.fillText('No.'+p.id+'  /  '+p.date,pad,106);ctx.strokeStyle='#e3e7ec';ctx.beginPath();ctx.moveTo(pad,132);ctx.lineTo(W-pad,132);ctx.stroke();ctx.fillStyle='#1f2937';ctx.font=font;page.forEach((l,j)=>ctx.fillText(l,pad,186+j*lineH));ctx.strokeStyle='#e3e7ec';ctx.beginPath();ctx.moveTo(pad,cv.height-100);ctx.lineTo(W-pad,cv.height-100);ctx.stroke();ctx.fillStyle='#667085';ctx.font='21px system-ui, Meiryo, sans-serif';ctx.fillText((LOCAL?'コンパス本音掲示板 ｜ 架空サンプル':'コンパス本音掲示板')+(pages.length>1?'  '+(i+1)+'/'+pages.length:''),pad,cv.height-57);return cv})}
