@@ -360,6 +360,9 @@ function deletionPanel(){
 }
 // 配布した版の主な変更だけを記載する。
 const UPDATE_LOG=Object.freeze([
+ {version:'v0.8.9',date:'2026/12/20',items:['iPhone・Android・パソコンそれぞれの画像保存とXへの添付手順を追加。']},
+ {version:'v0.8.8',date:'2026/12/20',items:['画像の保存からXでの引用・画像添付までの手順を、共有画面で分かりやすく案内。']},
+ {version:'v0.8.7',date:'2026/12/20',items:['スマホの共有メニューから画像を保存できる機能を追加。','画像プレビューの長押し保存に対応し、従来のファイル保存も維持。']},
  {version:'v0.8.6',date:'2026/12/20',items:['ランダム表示と番号順の表示を区別し、遭遇済み・未遭遇件数、次の抽選、履歴リセットの位置を改善。']},
  {version:'v0.8.5',date:'2026/12/19',items:['ランダム表示の個別ページから「次のランダム」へ進んだときも遭遇履歴に加算されるよう改善。']},
  {version:'v0.8.4',date:'2026/12/19',items:['画像共有時、管理人の自我を含めるか選択できるように変更。','サイト下部に更新履歴を追加。']},
@@ -465,22 +468,69 @@ function generateImages(p,includeEgo=false){
  });
 }
 const dialog=document.getElementById('share-dialog');document.getElementById('close-modal').innerHTML=icon('close');document.getElementById('close-modal').onclick=()=>dialog.close();
-const shareEgo=document.getElementById('share-ego');
+const shareEgo=document.getElementById('share-ego'),nativeShareButton=document.getElementById('native-share-img'),downloadButton=document.getElementById('download-img');
+let shareAssets=[];
 function includesShareEgo(){return !!(sharePost&&String(sharePost.comment||'').trim()&&shareEgo.checked)}
+function releaseShareAssets(){
+ for(const a of shareAssets)if(a.objectUrl)try{URL.revokeObjectURL(a.url)}catch{}
+ shareAssets=[];
+}
+function createShareAsset(canvas,name){
+ const dataUrl=canvas.toDataURL('image/png');
+ let file=null,url=dataUrl,objectUrl=false;
+ // Fileを先に用意しておく。共有ボタンのクリック中に非同期の画像変換をしない。
+ try{
+  const binary=atob(dataUrl.slice(dataUrl.indexOf(',')+1)),bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  file=new File([bytes],name,{type:'image/png'});
+  if(typeof URL.createObjectURL==='function'){url=URL.createObjectURL(file);objectUrl=true}
+ }catch{}
+ return {name,dataUrl,url,objectUrl,file,width:canvas.width,height:canvas.height};
+}
+function canShareAssets(assets){
+ if(!assets.length||assets.some(a=>!a.file)||typeof navigator.share!=='function'||typeof navigator.canShare!=='function')return false;
+ try{return navigator.canShare({files:assets.map(a=>a.file)})}catch{return false}
+}
+function shareNativeImages(assets){
+ if(!canShareAssets(assets)){toast('共有メニューを利用できません。画像の長押し、またはファイル保存をお試しください。');return}
+ const onError=e=>{if(e?.name!=='AbortError')toast('共有メニューで保存できない場合は、画像の長押しをお試しください。')};
+ // ユーザーが押した瞬間に、画像ファイルだけを端末の共有機能に渡す。自動投稿しない。
+ try{Promise.resolve(navigator.share({files:assets.map(a=>a.file)})).catch(onError)}catch(e){onError(e)}
+}
 function refreshSharePreview(){
  if(!sharePost)return;
- const include=includesShareEgo();
+ const include=includesShareEgo(),preview=document.getElementById('preview');
+ releaseShareAssets();
  shareCanvases=generateImages(sharePost,include);
- document.getElementById('preview').replaceChildren(...shareCanvases);
- document.getElementById('img-note').textContent='画像 '+shareCanvases.length+'枚。'+(include?'管理人の自我を含めています。':'管理人の自我は含めていません。')+'画像を保存してから、X投稿画面で引用表示を確認し、画像を添付してください。';
+ shareAssets=shareCanvases.map((cv,i)=>createShareAsset(cv,'honne-'+sharePost.id+(include?'-with-ego':'')+'-'+(i+1)+'.png'));
+ preview.replaceChildren();
+ for(const [i,asset] of shareAssets.entries()){
+  const item=el('div','share-image-item'),img=el('img','share-image');
+  img.src=asset.url;img.alt='共有用画像 '+(i+1)+' / '+shareAssets.length+'枚';img.width=asset.width;img.height=asset.height;
+  item.append(img);
+  if(shareAssets.length>1&&canShareAssets([asset]))item.append(btn((i+1)+'枚目を保存・共有',null,'single-image-share',()=>shareNativeImages([asset])));
+  preview.append(item);
+ }
+ const canNative=canShareAssets(shareAssets);
+ nativeShareButton.hidden=!canNative;
+ downloadButton.classList.toggle('primary',!canNative);
+ const anyNative=shareAssets.some(a=>canShareAssets([a]));
+ document.getElementById('img-note').textContent='画像 '+shareAssets.length+'枚 ｜ '+(include?'自我を含む':'本音のみ');
+ document.getElementById('save-help').textContent=canNative
+  ?'スマホでは「写真に保存・共有」から端末の共有メニューを開けます。保存項目がある場合は選択してください。Android・パソコンでは「ファイルに保存」も利用できます。詳しい手順は下の端末別案内をご覧ください。'
+  :anyNative
+   ?'各画像の下にある「○枚目を保存・共有」を押すと、対応端末の共有メニューから保存できます。まとめて保存できない場合は一枚ずつ操作するか、「ファイルに保存」を使ってください。'
+   :'このブラウザでは端末の共有ボタンを利用できません。「ファイルに保存」を押してください。スマホでは上の画像の長押し、パソコンでは画像の右クリックから保存できる場合もあります。';
 }
+nativeShareButton.onclick=()=>shareNativeImages(shareAssets);
 shareEgo.addEventListener('change',refreshSharePreview);
 function openShare(p){
  sharePost=p;shareEgo.checked=false;
  document.getElementById('share-ego-option').hidden=!String(p.comment||'').trim();
  refreshSharePreview();dialog.showModal();
 }
-document.getElementById('download-img').onclick=()=>{for(const [i,cv] of shareCanvases.entries()){const a=el('a');a.download='honne-'+sharePost.id+(includesShareEgo()?'-with-ego':'')+'-'+(i+1)+'.png';a.href=cv.toDataURL('image/png');a.click()}toast('画像の保存処理を開始しました')};
+downloadButton.onclick=()=>{for(const asset of shareAssets){const a=el('a');a.download=asset.name;a.href=asset.dataUrl;a.click()}toast('ファイルの保存処理を開始しました')};
+dialog.addEventListener('close',()=>{releaseShareAssets();shareCanvases=[];document.getElementById('preview').replaceChildren();sharePost=null});
 document.getElementById('copy-local-link').onclick=()=>copyText(localLink(sharePost.id));document.getElementById('open-fixed-x').onclick=()=>window.open(FIXED_X_URL,'_blank','noopener,noreferrer');
 function quoteTestIntent(id,href=location.href,fixed=FIXED_X_URL){const intent=new URL('https://x.com/intent/tweet');intent.searchParams.set('text',localLink(id,href));intent.searchParams.set('url',fixed);return intent.href}
 document.getElementById('open-x-intent').onclick=()=>{if(LOCAL||source!=='sheet'||!sharePost){toast('公開ページで取得した本音のみ共有できます。');return}window.open(quoteTestIntent(sharePost.id),'_blank','noopener,noreferrer')};

@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark"><meta name="robots" content="noindex,nofollow">
 <title>コンパス本音掲示板</title>
-<script defer src="honne-config.js?v=0.8.6"></script>
-<script defer src="honne-app.js?v=0.8.6"></script>
+<script defer src="honne-config.js?v=0.8.9"></script>
+<script defer src="honne-app.js?v=0.8.9"></script>
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--text:#1f2937;--sub:#667085;--line:#e3e7ec;--teal:#16796e;--teal-soft:#e8f5f2;--button:#252c35;--button-text:#fff;--focus:#16796e;--shadow:0 2px 6px #1f293709}
 :root[data-theme=dark]{--bg:#14171d;--card:#1d222b;--text:#f2f4f7;--sub:#b1bac7;--line:#343b46;--teal:#65c7b7;--teal-soft:#233c39;--button:#f0f2f4;--button-text:#1f2937;--focus:#65c7b7;--shadow:0 2px 6px #0002}
@@ -35,6 +35,13 @@ dialog{width:min(480px,calc(100% - 26px));max-height:92dvh;border:1px solid var(
 .update-log{margin:0 0 14px;padding:12px 14px}.update-log h2{margin:0 0 10px}.update-entry{padding:7px 0}.update-entry-head{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:12px}.update-entry-head strong{color:var(--teal)}.update-entry-head time{color:var(--sub);white-space:nowrap}.update-entry ul{margin:5px 0 0;padding-left:18px;font-size:12px;color:var(--sub);line-height:1.65}.older-updates{border-top:1px solid var(--line);margin-top:7px;padding-top:9px}.older-updates summary{font-size:12px;color:var(--teal);font-weight:650;cursor:pointer}.older-updates .update-entry{border-bottom:1px solid var(--line)}.older-updates .update-entry:last-child{border-bottom:none}
 
 .random-current{margin:0 0 13px;background:var(--teal-soft);border-color:var(--teal);row-gap:5px}.random-current .random-history-info strong{color:var(--teal);font-size:15px}.random-current .random-history-info small{font-size:13px;font-weight:700;color:var(--text);margin-top:6px}.random-current .random-remaining{width:100%;margin:2px 0 0;color:var(--teal);font-size:12px;font-weight:700}.random-current .random-help{width:100%;margin:2px 0 0;color:var(--sub);font-size:12px;line-height:1.55}.random-detail-nav .random-next{background:var(--teal);color:var(--card);border-color:var(--teal);flex:1.35;font-weight:750;min-height:46px}.random-detail-nav .random-prev{min-height:46px;color:var(--sub);font-size:12px}.sequence-hint{font-size:12px;color:var(--sub);text-align:center;margin:12px 0 0}.sequence-nav{margin-top:7px}
+
+.share-image-item{margin-bottom:8px}.share-image-item:last-child{margin-bottom:0}.share-preview .share-image{width:100%;height:auto;display:block;border-radius:7px}.modal-actions button[hidden]{display:none}.single-image-share{display:block;width:100%;margin:6px 0 2px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--teal);font-weight:650;font-size:12px}.modal-actions:has(#native-share-img:not([hidden])) #open-x-intent{grid-column:1/-1}.dialog-text#img-note{white-space:pre-line}
+
+.share-intro{margin:0 0 10px;line-height:1.6}.share-meta{font-size:12px;color:var(--sub);margin:3px 0 7px;font-weight:650}.share-preview{max-height:35dvh}.share-step{border-top:1px solid var(--line);margin-top:13px;padding-top:12px}.share-step h3{font-size:14px;font-weight:750;display:flex;align-items:center;gap:7px;margin:0 0 7px}.step-index{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:none;border-radius:50%;background:var(--teal-soft);color:var(--teal);font-size:12px;font-weight:800}.share-step-text{font-size:12px;color:var(--sub);line-height:1.7;margin:0 0 9px}.share-step .modal-actions{margin-top:7px}.save-actions button{min-height:42px}.save-actions:has(#native-share-img[hidden]) #download-img{grid-column:1/-1}.x-share-actions{grid-template-columns:1fr}.x-share-actions #open-x-intent{grid-column:1/-1;min-height:44px}.share-help{font-size:12px;line-height:1.7;margin:10px 0 0;color:var(--sub);padding:10px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}.share-help summary{color:var(--teal);cursor:pointer;font-weight:700;line-height:1.5}.share-help ol{padding-left:20px;margin:9px 0 0}.share-help li+li{margin-top:5px}.share-help p{margin:8px 0 0}.manual-quote .modal-actions{margin-top:8px}
+@media(max-width:700px){.share-step-text,.share-help{font-size:13px}.share-preview{max-height:34dvh}}
+
+.device-guides{margin-top:12px}.device-guides-heading{font-size:12px;font-weight:700;color:var(--text);margin:0 0 6px}.device-help{margin-top:6px}.device-help summary{display:list-item;color:var(--text)}.device-note{font-size:11px;color:var(--sub);line-height:1.6;margin:6px 0 0}
 </style>
 </head>
 <body>
@@ -51,7 +58,58 @@ dialog{width:min(480px,calc(100% - 26px));max-height:92dvh;border:1px solid var(
 </aside>
 </div>
 <nav class="bottom-nav" id="mobile-nav" aria-label="サイトメニュー"></nav>
-<dialog id="share-dialog"><div class="dialog-head"><h2>共有用画像</h2><button class="icon-btn" id="close-modal" aria-label="閉じる"></button></div><p class="dialog-text">画像を保存し、Xの投稿画面で本音botの固定ポストに引用して共有できます。画像はご自身で添付してください。</p><label id="share-ego-option" class="share-ego-option" hidden><input id="share-ego" type="checkbox">管理人の自我も画像に含める</label><div class="share-preview" id="preview"></div><div class="modal-actions"><button class="primary" id="download-img">画像を保存</button><button id="copy-local-link">個別URLをコピー</button><button id="open-fixed-x">固定ポストを開く</button><button id="open-x-intent">X投稿画面を開く</button></div><p class="dialog-text" id="img-note"></p></dialog>
+<dialog id="share-dialog">
+ <div class="dialog-head"><h2>共有用画像</h2><button class="icon-btn" id="close-modal" aria-label="閉じる"></button></div>
+ <p class="dialog-text share-intro">本音を画像にして、Xの固定ポストに引用できます。画像の保存・添付・投稿はご自身で行ってください。</p>
+ <label id="share-ego-option" class="share-ego-option" hidden><input id="share-ego" type="checkbox">管理人の自我も画像に含める</label>
+ <p id="img-note" class="share-meta" role="status"></p>
+ <div class="share-preview" id="preview"></div>
+ <section class="share-step" aria-labelledby="share-save-title">
+  <h3 id="share-save-title"><span class="step-index">1</span>画像を保存する</h3>
+  <p class="share-step-text" id="save-help">保存方法を確認してください。</p>
+  <div class="modal-actions save-actions"><button class="primary" id="native-share-img" hidden>写真に保存・共有</button><button class="primary" id="download-img">ファイルに保存</button></div>
+  <div class="device-guides">
+   <p class="device-guides-heading">端末別の保存方法・添付方法</p>
+   <details class="share-help device-help"><summary>iPhone・iPadの方</summary>
+    <ol>
+     <li>「写真に保存・共有」を押します。共有メニューに「画像を保存」「写真に保存」などの項目があれば選択し、写真アプリで画像を確認してください。</li>
+     <li>該当する項目がない場合は、上のプレビュー画像を長押しして保存メニューを探します。</li>
+     <li>それでも保存できない場合は「ファイルに保存」を押し、ダウンロードした画像をファイルアプリで確認します。必要なら、ファイルアプリから画像を開き、共有メニューの写真への保存項目を選びます。</li>
+     <li>Xの引用投稿画面で画像アイコンを押し、写真ライブラリから保存した画像を選びます。写真に入っていないときは、ファイルの選択ができる場合はダウンロードしたPNGを選んでください。</li>
+    </ol>
+   </details>
+   <details class="share-help device-help"><summary>Androidの方</summary>
+    <ol>
+     <li>「ファイルに保存」を押すと、PNG画像をダウンロードできます。「写真に保存・共有」が表示される端末では、共有メニューから保存できる場合もあります。</li>
+     <li>ダウンロード確認が出たら、保存を選択します。プレビュー画像を長押しして画像をダウンロードする方法もあります。</li>
+     <li>ファイル管理アプリのダウンロード一覧で画像を確認します。機種によってはギャラリーや写真アプリにも表示されます。</li>
+     <li>Xの投稿画面で画像アイコンを押して画像を選びます。ギャラリーに見つからなければ、選択画面にファイルやダウンロードの項目があるか確認してください。</li>
+    </ol>
+   </details>
+   <details class="share-help device-help"><summary>パソコン（Windows・Mac）の方</summary>
+    <ol>
+     <li>「ファイルに保存」を押してPNG画像をダウンロードします。保存先の選択画面が表示された場合は、分かりやすいフォルダに保存してください。</li>
+     <li>ブラウザのダウンロード一覧、またはダウンロードフォルダから保存したPNGを確認します。保存できない場合は、プレビュー画像を右クリックして画像の保存項目を選ぶこともできます。</li>
+     <li>「X投稿画面を開く」を押し、画像アイコンから保存したPNGファイルを選んで添付します。</li>
+    </ol>
+   </details>
+   <p class="device-note">複数枚の場合は必要な画像をすべて保存してください。端末・OS・ブラウザによって保存先やメニューの名前は異なります。</p>
+  </div>
+ </section>
+ <section class="share-step" aria-labelledby="share-x-title">
+  <h3 id="share-x-title"><span class="step-index">2</span>Xの引用投稿画面を開く</h3>
+  <p class="share-step-text">この本音の個別URLと本音botの固定ポストをXに渡します。投稿画面が開いたら、URLが入力され、固定ポストが引用表示されていることを確認してください。</p>
+  <div class="modal-actions x-share-actions"><button class="primary" id="open-x-intent">X投稿画面を開く</button></div>
+ </section>
+ <section class="share-step" aria-labelledby="share-attach-title">
+  <h3 id="share-attach-title"><span class="step-index">3</span>保存した画像を添付する</h3>
+  <p class="share-step-text">Xの投稿画面で画像アイコンを押し、先ほど保存した本音の画像を写真ライブラリまたはファイルから選びます。必要なら自分のコメントを入力し、画像・URL・引用内容を確認して投稿してください。</p>
+ </section>
+ <details class="share-help manual-quote"><summary>引用表示されない場合・個別URLのコピー</summary>
+  <p>個別URLをコピーし、固定ポストを開いてXの引用機能を選択してください。コピーしたURLを貼り付け、保存した画像を添付する方法でも共有できます。</p>
+  <div class="modal-actions"><button id="copy-local-link">個別URLをコピー</button><button id="open-fixed-x">固定ポストを開く</button></div>
+ </details>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 </body>
