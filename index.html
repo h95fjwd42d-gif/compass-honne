@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark"><meta name="robots" content="noindex,nofollow">
 <title>コンパス本音掲示板</title>
-<script defer src="honne-config.js?v=0.8.3"></script>
-<script defer src="honne-app.js?v=0.8.3"></script>
+<script defer src="honne-config.js?v=0.8.4"></script>
+<script defer src="honne-app.js?v=0.8.4"></script>
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--text:#1f2937;--sub:#667085;--line:#e3e7ec;--teal:#16796e;--teal-soft:#e8f5f2;--button:#252c35;--button-text:#fff;--focus:#16796e;--shadow:0 2px 6px #1f293709}
 :root[data-theme=dark]{--bg:#14171d;--card:#1d222b;--text:#f2f4f7;--sub:#b1bac7;--line:#343b46;--teal:#65c7b7;--teal-soft:#233c39;--button:#f0f2f4;--button-text:#1f2937;--focus:#65c7b7;--shadow:0 2px 6px #0002}
@@ -30,6 +30,9 @@ dialog{width:min(480px,calc(100% - 26px));max-height:92dvh;border:1px solid var(
 @media(max-width:380px){.refresh-public{padding:5px 7px}.header-inner{gap:7px}.brand-name{font-size:15px}}
  
 .random-history{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:12px 14px;margin:16px 0 0}.random-history-info strong{display:block;font-size:13px}.random-history-info small{display:block;margin-top:4px;color:var(--sub);font-size:12px}.random-reset{border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--teal);padding:7px 10px;font-size:12px;font-weight:650}.random-reset:disabled{opacity:.45;cursor:default}
+
+.share-ego-option{display:flex;align-items:center;gap:8px;background:var(--teal-soft);color:var(--text);border-radius:9px;padding:10px 11px;margin:0 0 10px;font-size:13px;font-weight:650;cursor:pointer}.share-ego-option[hidden]{display:none}.share-ego-option input{flex:none;width:16px;height:16px;accent-color:var(--teal)}
+.update-log{margin:0 0 14px;padding:12px 14px}.update-log h2{margin:0 0 10px}.update-entry{padding:7px 0}.update-entry-head{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:12px}.update-entry-head strong{color:var(--teal)}.update-entry-head time{color:var(--sub);white-space:nowrap}.update-entry ul{margin:5px 0 0;padding-left:18px;font-size:12px;color:var(--sub);line-height:1.65}.older-updates{border-top:1px solid var(--line);margin-top:7px;padding-top:9px}.older-updates summary{font-size:12px;color:var(--teal);font-weight:650;cursor:pointer}.older-updates .update-entry{border-bottom:1px solid var(--line)}.older-updates .update-entry:last-child{border-bottom:none}
 </style>
 </head>
 <body>
@@ -46,7 +49,7 @@ dialog{width:min(480px,calc(100% - 26px));max-height:92dvh;border:1px solid var(
 </aside>
 </div>
 <nav class="bottom-nav" id="mobile-nav" aria-label="サイトメニュー"></nav>
-<dialog id="share-dialog"><div class="dialog-head"><h2>共有用画像</h2><button class="icon-btn" id="close-modal" aria-label="閉じる"></button></div><p class="dialog-text">画像を保存し、Xの投稿画面で本音botの固定ポストに引用して共有できます。画像はご自身で添付してください。</p><div class="share-preview" id="preview"></div><div class="modal-actions"><button class="primary" id="download-img">画像を保存</button><button id="copy-local-link">個別URLをコピー</button><button id="open-fixed-x">固定ポストを開く</button><button id="open-x-intent">X投稿画面を開く</button></div><p class="dialog-text" id="img-note"></p></dialog>
+<dialog id="share-dialog"><div class="dialog-head"><h2>共有用画像</h2><button class="icon-btn" id="close-modal" aria-label="閉じる"></button></div><p class="dialog-text">画像を保存し、Xの投稿画面で本音botの固定ポストに引用して共有できます。画像はご自身で添付してください。</p><label id="share-ego-option" class="share-ego-option" hidden><input id="share-ego" type="checkbox">管理人の自我も画像に含める</label><div class="share-preview" id="preview"></div><div class="modal-actions"><button class="primary" id="download-img">画像を保存</button><button id="copy-local-link">個別URLをコピー</button><button id="open-fixed-x">固定ポストを開く</button><button id="open-x-intent">X投稿画面を開く</button></div><p class="dialog-text" id="img-note"></p></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 </body>

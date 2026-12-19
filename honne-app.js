@@ -325,6 +325,25 @@ function deletionPanel(){
  if(d.open)queueMicrotask(()=>{if(!d.isConnected)return;if(deletionStatus==='idle'&&!LOCAL)refreshDeletions();else paintDeletions()});
  return d
 }
+// 配布した版の主な変更だけを記載する。
+const UPDATE_LOG=Object.freeze([
+ {version:'v0.8.4',date:'2026/12/19',items:['画像共有時、管理人の自我を含めるか選択できるように変更。','サイト下部に更新履歴を追加。']},
+ {version:'v0.8.3',date:'2026/12/19',items:['ランダム遭遇済み件数と履歴リセット機能を追加。']},
+ {version:'v0.8.2',date:'2026/12/19',items:['ランダム表示で、同じ本音に一周の間は重複して遭遇しないよう改善。']},
+ {version:'v0.8.1',date:'2026/12/19',items:['削除理由を任意の自由記入に変更。']},
+ {version:'v0.8',date:'2026/12/19',items:['通報・削除依頼フォーム、DMによる連絡案内、削除履歴を追加。']},
+ {version:'v0.7',date:'2026/12/19',items:['スプレッドシート連携、個別ページ、Xの固定ポスト引用共有の公開試験。']}
+]);
+function updateEntry(entry){
+ const row=el('div','update-entry'),head=el('div','update-entry-head');
+ head.append(el('strong','',entry.version),el('time','',entry.date));row.append(head);
+ const list=el('ul');for(const item of entry.items)list.append(el('li','',item));row.append(list);return row;
+}
+function updateLogPanel(){
+ const panel=el('section','footer-section update-log');panel.append(el('h2','','更新履歴'),updateEntry(UPDATE_LOG[0]));
+ const older=el('details','older-updates');older.append(el('summary','','過去の更新履歴'));
+ for(const entry of UPDATE_LOG.slice(1))older.append(updateEntry(entry));panel.append(older);return panel;
+}
 function footer(){
  const f=el('footer','site-footer'),call=el('section','form-callout');call.id='form-callout';
  call.append(el('h2','','あなたの本音を聞かせてください'),el('p','','#コンパスで思ったこと。好きなところ、苦手なところ、普段は言いづらい意見も聞かせてください。'));
@@ -346,7 +365,7 @@ function footer(){
  function link(parent,label,url){if(!url)return;const a=el('a','',label+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';parent.append(a)}
  link(oper,'Xアカウント',BOT_X_URL);link(creator,'製作者（みつを）のXアカウント',CREATOR_X_URL);link(creator,'非公式キャラ診断（タココまで）',HERO_FINDER_URL);
  function footerCode(label,value){if(!value)return;const item=el('div','footer-code'),heading=el('div','footer-code-label',label),line=el('div','footer-code-row');line.append(el('code','',value),btn(label+'をコピー','copy','footer-copy',async()=>{try{await navigator.clipboard.writeText(value);toast(label+'をコピーしました')}catch{const t=el('textarea');t.value=value;t.style.cssText='position:fixed;opacity:0;top:0;left:0';document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove();toast(ok?label+'をコピーしました':'コピーできませんでした。長押し・選択でコピーしてください。')}}));item.append(heading,line);creator.append(item)}
- footerCode('フレンドコード',window.HONNE_CONFIG.creatorFriendCode);footerCode('応援コード',window.HONNE_CONFIG.creatorSupportCode);cols.append(oper,creator);f.append(cols,el('div','footer-note','コンパス本音掲示板は非公式ファンサイトです。掲載内容は投稿者個人の意見です。'));return f
+ footerCode('フレンドコード',window.HONNE_CONFIG.creatorFriendCode);footerCode('応援コード',window.HONNE_CONFIG.creatorSupportCode);cols.append(oper,creator);f.append(cols,updateLogPanel(),el('div','footer-note','コンパス本音掲示板は非公式ファンサイトです。掲載内容は投稿者個人の意見です。'));return f
 }
 function renderDetail(id){const main=document.getElementById('main');const top=el('div','detail-top');const back=btn('一覧へ戻る','left','back',()=>{history.pushState(null,'',location.href.split('#')[0]);view=listView;render();window.scrollTo(0,0)});back.append(el('span','','一覧へ戻る'));top.append(back);main.append(top);const p=posts.find(x=>x.id===id);if(!p){const e=el('div','empty');e.append(el('strong','',source==='pending'?'本音を取得中…':source==='error'?'本音を取得できませんでした':'本音が見つかりません'),el('span','',source==='pending'?'しばらくお待ちください。':source==='error'?'再取得してください。':'指定の本音は存在しないか、掲載されていません。'));main.append(e);return}main.append(makePost(p,true));if(REPORT_FORM_URL)main.append(publicLink('No.'+p.id+' の通報・削除依頼',REPORT_FORM_URL,'report-detail'));const n=el('div','detail-nav');const i=posts.indexOf(p);for(const [label,j] of [['← 前の本音',i+1],['次の本音 →',i-1]]){const b=btn(label,null,'',()=>location.hash='post-'+posts[j].id);b.disabled=!posts[j];n.append(b)}main.append(n)}
 function render(){const m=document.getElementById('main');m.replaceChildren();document.getElementById('count').textContent=posts.length+'件';document.getElementById('source-status').textContent=source==='sheet'?'現在の掲載数':source==='csv'?'端末内のCSV':source==='sample'?'架空サンプル':source==='pending'?'取得中':'取得できませんでした';const reload=document.getElementById('reload-posts');reload.disabled=loading;reload.textContent=loading?'取得中':'更新';
@@ -354,10 +373,66 @@ function render(){const m=document.getElementById('main');m.replaceChildren();do
  if(LOCAL)m.append(importPanel());else if(connectionError){const error=el('section','public-error');error.setAttribute('role','status');error.append(el('p','','本音を読み込めませんでした。時間をおいて再度お試しください。'),btn('再読み込み',null,'import-btn',refreshSheet));m.append(error)}const match=location.hash.match(/^#post-(\d{4,})$/);if(match){if(view!=='detail')listView=view;view='detail';renderDetail(match[1])}else{if(view==='detail')view=listView;renderList()}if(['sheet','csv','sample'].includes(source))m.append(randomHistoryPanel());m.append(footer());renderNav()}
 document.addEventListener('pointerdown',e=>{const area=document.querySelector('.search-area');if(area&&!area.contains(e.target)){const d=area.querySelector('.search-dropdown');if(d)d.hidden=true;area.querySelector('.search-open')?.setAttribute('aria-expanded','false')}});window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});window.addEventListener('popstate',render);document.getElementById('brand').onclick=()=>{view='home';listView='home';search='';page=1;history.pushState(null,'',location.href.split('#')[0]);render();window.scrollTo(0,0)};
 function wrapText(ctx,str,maxWidth){const lines=[];const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'grapheme'}):null;for(const raw of str.split('\n')){let line='';const seq=segmenter?Array.from(segmenter.segment(raw),x=>x.segment):Array.from(raw);for(const ch of seq){if(line&&ctx.measureText(line+ch).width>maxWidth){lines.push(line);line=ch}else line+=ch}lines.push(line)}return lines}
-function generateImages(p){const W=960,pad=62,lineH=49,font='32px system-ui, "Noto Sans JP", Meiryo, sans-serif';const scratch=document.createElement('canvas');const c=scratch.getContext('2d');c.font=font;const lines=wrapText(c,p.body,W-2*pad);const perPage=21;const pages=[];for(let i=0;i<lines.length;i+=perPage)pages.push(lines.slice(i,i+perPage));return pages.map((page,i)=>{const cv=document.createElement('canvas');cv.width=W;cv.height=Math.max(490,200+page.length*lineH+104);const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,cv.height);ctx.fillStyle='#16796e';ctx.fillRect(0,0,12,cv.height);ctx.fillStyle='#16796e';ctx.font='bold 25px system-ui, Meiryo, sans-serif';ctx.fillText('コンパス本音bot',pad,70);ctx.fillStyle='#667085';ctx.font='22px system-ui, Meiryo, sans-serif';ctx.fillText('No.'+p.id+'  /  '+p.date,pad,106);ctx.strokeStyle='#e3e7ec';ctx.beginPath();ctx.moveTo(pad,132);ctx.lineTo(W-pad,132);ctx.stroke();ctx.fillStyle='#1f2937';ctx.font=font;page.forEach((l,j)=>ctx.fillText(l,pad,186+j*lineH));ctx.strokeStyle='#e3e7ec';ctx.beginPath();ctx.moveTo(pad,cv.height-100);ctx.lineTo(W-pad,cv.height-100);ctx.stroke();ctx.fillStyle='#667085';ctx.font='21px system-ui, Meiryo, sans-serif';ctx.fillText((LOCAL?'コンパス本音掲示板 ｜ 架空サンプル':'コンパス本音掲示板')+(pages.length>1?'  '+(i+1)+'/'+pages.length:''),pad,cv.height-57);return cv})}
+// 本音本文と任意の管理人コメントを独立した種類の行として配置する。
+function shareImagePages(bodyLines,commentLines=[],perPage=21){
+ const pages=[];
+ for(let i=0;i<bodyLines.length;i+=perPage)pages.push(bodyLines.slice(i,i+perPage).map(text=>({kind:'body',text})));
+ if(!pages.length)pages.push([]);
+ let offset=0;
+ while(offset<commentLines.length){
+  let page=pages[pages.length-1],room=perPage-page.length;
+  // 自我の見出しだけが前の画像に残らないようにする。
+  if(room<2){page=[];pages.push(page);room=perPage}
+  page.push({kind:'egoHeading',text:offset===0?'管理人の自我':'管理人の自我（続き）'});
+  const take=commentLines.slice(offset,offset+room-1);
+  page.push(...take.map(text=>({kind:'ego',text})));
+  offset+=take.length;
+ }
+ return pages;
+}
+function generateImages(p,includeEgo=false){
+ const W=960,pad=62,lineH=49,font='32px system-ui, "Noto Sans JP", Meiryo, sans-serif',egoFont='28px system-ui, "Noto Sans JP", Meiryo, sans-serif';
+ const scratch=document.createElement('canvas'),c=scratch.getContext('2d');
+ c.font=font;const lines=wrapText(c,p.body,W-2*pad);
+ let egoLines=[];
+ if(includeEgo&&String(p.comment||'').trim()){c.font=egoFont;egoLines=wrapText(c,p.comment,W-2*pad)}
+ const pages=shareImagePages(lines,egoLines);
+ return pages.map((page,i)=>{
+  const cv=document.createElement('canvas');cv.width=W;cv.height=Math.max(490,200+page.length*lineH+104);const ctx=cv.getContext('2d');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,cv.height);ctx.fillStyle='#16796e';ctx.fillRect(0,0,12,cv.height);
+  ctx.fillStyle='#16796e';ctx.font='bold 25px system-ui, Meiryo, sans-serif';ctx.fillText('コンパス本音bot',pad,70);
+  ctx.fillStyle='#667085';ctx.font='22px system-ui, Meiryo, sans-serif';ctx.fillText('No.'+p.id+'  /  '+p.date,pad,106);
+  ctx.strokeStyle='#e3e7ec';ctx.beginPath();ctx.moveTo(pad,132);ctx.lineTo(W-pad,132);ctx.stroke();
+  page.forEach((line,j)=>{
+   const y=186+j*lineH;
+   if(line.kind==='egoHeading'){
+    ctx.strokeStyle='#b7d7d1';ctx.beginPath();ctx.moveTo(pad,y-34);ctx.lineTo(W-pad,y-34);ctx.stroke();
+    ctx.fillStyle='#16796e';ctx.font='bold 24px system-ui, "Noto Sans JP", Meiryo, sans-serif';
+   }else if(line.kind==='ego'){ctx.fillStyle='#475467';ctx.font=egoFont}
+   else{ctx.fillStyle='#1f2937';ctx.font=font}
+   ctx.fillText(line.text,pad,y);
+  });
+  ctx.strokeStyle='#e3e7ec';ctx.beginPath();ctx.moveTo(pad,cv.height-100);ctx.lineTo(W-pad,cv.height-100);ctx.stroke();
+  ctx.fillStyle='#667085';ctx.font='21px system-ui, Meiryo, sans-serif';ctx.fillText((LOCAL?'コンパス本音掲示板 ｜ 架空サンプル':'コンパス本音掲示板')+(pages.length>1?'  '+(i+1)+'/'+pages.length:''),pad,cv.height-57);return cv
+ });
+}
 const dialog=document.getElementById('share-dialog');document.getElementById('close-modal').innerHTML=icon('close');document.getElementById('close-modal').onclick=()=>dialog.close();
-function openShare(p){sharePost=p;shareCanvases=generateImages(p);const preview=document.getElementById('preview');preview.replaceChildren(...shareCanvases);document.getElementById('img-note').textContent='画像 '+shareCanvases.length+'枚。管理人の自我は含めていません。画像を保存してから、X投稿画面で引用表示を確認し、画像を添付してください。';dialog.showModal()}
-document.getElementById('download-img').onclick=()=>{for(const [i,cv] of shareCanvases.entries()){const a=el('a');a.download='honne-'+sharePost.id+'-'+(i+1)+'.png';a.href=cv.toDataURL('image/png');a.click()}toast('画像の保存処理を開始しました')};
+const shareEgo=document.getElementById('share-ego');
+function includesShareEgo(){return !!(sharePost&&String(sharePost.comment||'').trim()&&shareEgo.checked)}
+function refreshSharePreview(){
+ if(!sharePost)return;
+ const include=includesShareEgo();
+ shareCanvases=generateImages(sharePost,include);
+ document.getElementById('preview').replaceChildren(...shareCanvases);
+ document.getElementById('img-note').textContent='画像 '+shareCanvases.length+'枚。'+(include?'管理人の自我を含めています。':'管理人の自我は含めていません。')+'画像を保存してから、X投稿画面で引用表示を確認し、画像を添付してください。';
+}
+shareEgo.addEventListener('change',refreshSharePreview);
+function openShare(p){
+ sharePost=p;shareEgo.checked=false;
+ document.getElementById('share-ego-option').hidden=!String(p.comment||'').trim();
+ refreshSharePreview();dialog.showModal();
+}
+document.getElementById('download-img').onclick=()=>{for(const [i,cv] of shareCanvases.entries()){const a=el('a');a.download='honne-'+sharePost.id+(includesShareEgo()?'-with-ego':'')+'-'+(i+1)+'.png';a.href=cv.toDataURL('image/png');a.click()}toast('画像の保存処理を開始しました')};
 document.getElementById('copy-local-link').onclick=()=>copyText(localLink(sharePost.id));document.getElementById('open-fixed-x').onclick=()=>window.open(FIXED_X_URL,'_blank','noopener,noreferrer');
 function quoteTestIntent(id,href=location.href,fixed=FIXED_X_URL){const intent=new URL('https://x.com/intent/tweet');intent.searchParams.set('text',localLink(id,href));intent.searchParams.set('url',fixed);return intent.href}
 document.getElementById('open-x-intent').onclick=()=>{if(LOCAL||source!=='sheet'||!sharePost){toast('公開ページで取得した本音のみ共有できます。');return}window.open(quoteTestIntent(sharePost.id),'_blank','noopener,noreferrer')};
