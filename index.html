@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark"><meta name="robots" content="noindex,nofollow">
-<title>コンパス本音掲示板 – 公開試験 v0.7</title>
-<script defer src="honne-config.js"></script>
-<script defer src="honne-app.js"></script>
+<title>コンパス本音掲示板</title>
+<script defer src="honne-config.js?v=0.8.1"></script>
+<script defer src="honne-app.js?v=0.8.1"></script>
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--text:#1f2937;--sub:#667085;--line:#e3e7ec;--teal:#16796e;--teal-soft:#e8f5f2;--button:#252c35;--button-text:#fff;--focus:#16796e;--shadow:0 2px 6px #1f293709}
 :root[data-theme=dark]{--bg:#14171d;--card:#1d222b;--text:#f2f4f7;--sub:#b1bac7;--line:#343b46;--teal:#65c7b7;--teal-soft:#233c39;--button:#f0f2f4;--button-text:#1f2937;--focus:#65c7b7;--shadow:0 2px 6px #0002}
@@ -20,23 +20,31 @@ dialog{width:min(480px,calc(100% - 26px));max-height:92dvh;border:1px solid var(
 .search-area{position:relative}.search-open{min-width:32px;color:var(--teal)!important}.search-dropdown{margin-top:8px;padding:13px;background:var(--card);border:1px solid var(--line);border-radius:11px;box-shadow:var(--shadow)}.search-dropdown[hidden]{display:none}.search-subhead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--sub);margin:0 0 8px}.tag-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.filter-chip{display:inline-flex;padding:6px 10px;border:1px solid var(--line);border-radius:20px;color:var(--teal);font-size:12px;font-weight:650}.filter-chip.active{background:var(--teal-soft);border-color:var(--teal)}.history-line{display:flex;align-items:center;gap:6px}.history-query{flex:1;text-align:left;overflow-wrap:anywhere;padding:7px 0;min-width:0}.history-remove{width:30px;height:30px;display:grid;place-items:center;color:var(--sub)}.quiet-button{margin:0;padding:2px;color:var(--teal);font-size:12px}.include-comment{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--sub);margin:4px 0 12px}.include-comment input{accent-color:var(--teal);width:16px;height:16px}.active-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.active-tags:empty{display:none}.pagination{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;margin:23px 0 9px}.page-button{display:grid;place-items:center;min-width:34px;height:34px;padding:3px 7px;border:1px solid var(--line);background:var(--card);border-radius:7px;font-size:13px;font-weight:600}.page-button.selected{background:var(--teal);color:var(--card);border-color:var(--teal)}.page-button:disabled:not(.selected){opacity:.4;cursor:default}.post-tags{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 9px}.post-tag{border:0;background:var(--teal-soft);color:var(--teal);border-radius:4px;font-size:11px;padding:2px 6px}.site-footer{margin:30px 0 0;border:1px solid var(--line);background:var(--card);border-radius:13px;padding:16px;color:var(--text)}.form-callout{border-radius:10px;background:var(--teal-soft);padding:20px 15px;text-align:center}.form-callout h2{font-size:17px;margin:0 0 6px}.form-callout p{font-size:13px;color:var(--sub);margin:0 0 13px}.large-form{display:flex;width:100%;justify-content:center;align-items:center;gap:9px;min-height:48px;border-radius:9px;background:var(--teal);color:var(--card);font-weight:750;text-decoration:none;padding:10px}.footer-links{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0;padding:0 3px}.footer-links h3{font-size:13px;margin:0 0 7px}.footer-links a,.footer-links p{display:block;font-size:12px;text-decoration:none;margin:4px 0;color:var(--sub);overflow-wrap:anywhere}.footer-links a:hover{text-decoration:underline;color:var(--teal)}.footer-note{border-top:1px solid var(--line);padding-top:12px;font-size:11px;text-align:center;color:var(--sub)}@media(max-width:380px){.page-button{min-width:30px;height:33px}.pagination{gap:3px}.footer-links{gap:10px}}
 .footer-code{margin:8px 0 0}.footer-code-label{font-size:11px;color:var(--sub)}.footer-code-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.footer-code-row code{font:600 13px system-ui,sans-serif;letter-spacing:.02em;overflow-wrap:anywhere}.footer-copy{display:grid;place-items:center;width:30px;height:29px;border:1px solid var(--line);border-radius:6px;color:var(--teal);padding:0;flex:none}.footer-copy .icon{width:15px;height:15px}
 .footer-links .footer-joke{font-size:13px;font-weight:800;color:var(--teal);margin:0 0 7px;line-height:1.35}.footer-links h3{font-size:14px}
+
+.refresh-public{padding:6px 9px;flex:none;border:1px solid var(--line);border-radius:8px;color:var(--teal);font-size:12px;font-weight:650;min-height:35px}.refresh-public:disabled{opacity:.55;cursor:wait}
+.tag[hidden]{display:none}
+.public-error{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:12px 14px;margin-bottom:14px;color:var(--text);font-size:13px}.public-error p{margin:0 0 9px;color:var(--sub)}
+.submission-rules{margin:12px 0 0;text-align:left;font-size:12px;color:var(--sub);line-height:1.8}.submission-rules summary{cursor:pointer;color:var(--text);font-weight:700}.submission-rules ul{margin:8px 0 0;padding-left:21px}.form-secondary{display:block;text-align:center;text-decoration:none;border:1px solid var(--line);background:var(--card);color:var(--teal);border-radius:9px;padding:10px;margin-top:9px;font-size:13px;font-weight:700}.form-secondary:hover{text-decoration:underline}
+.footer-section{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:13px;background:var(--card)}.footer-section h2{font-size:14px;margin:0 0 5px}.footer-section p{font-size:12px;color:var(--sub);margin:5px 0;line-height:1.65}.footer-section .form-secondary{margin-top:8px}
+.deletion-log summary{cursor:pointer;display:flex;align-items:center;gap:8px;color:var(--text);font-size:14px;font-weight:700;list-style:none}.deletion-log summary::-webkit-details-marker{display:none}.deletion-log summary span:last-child{margin-left:auto;display:grid;place-items:center}.deletion-log summary .icon{color:var(--sub);transition:transform .16s}.deletion-log[open] summary .icon{transform:rotate(180deg)}.deletion-log-body{margin-top:10px;overflow-wrap:anywhere}.deletion-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;border-bottom:1px solid var(--line);padding:9px 0;font-size:12px}.deletion-row strong{color:var(--teal)}.deletion-row span{color:var(--sub)}.deletion-row .deletion-reason{grid-column:1/-1;color:var(--text)}.deletion-log .import-btn{margin:8px 6px 0 0}.report-detail{display:block;margin:10px 0 18px;font-size:12px;text-align:right;color:var(--sub);text-decoration:underline}.report-detail:hover{color:var(--teal)}.detail-nav{margin-bottom:12px}
+@media(max-width:380px){.refresh-public{padding:5px 7px}.header-inner{gap:7px}.brand-name{font-size:15px}}
 </style>
 </head>
 <body>
 <header class="site-header"><div class="header-inner">
 <button class="brand" id="brand" aria-label="ホーム"><span class="logo">本</span><span><span class="brand-name">コンパス本音掲示板</span><span class="brand-sub">非公式ファンサイト</span></span></button>
-<div class="header-space"></div><span class="tag">公開試験版</span><button class="theme-btn" id="theme" aria-label="ダークモード切り替え"></button>
+<div class="header-space"></div><span class="tag" id="local-preview-tag" hidden>ローカル確認</span><button class="refresh-public" id="reload-posts" aria-label="本音を更新" title="本音を更新">更新</button><button class="theme-btn" id="theme" aria-label="ダークモード切り替え"></button>
 </div></header>
 <div class="layout">
-<aside class="sidebar"><nav class="nav" id="desktop-nav" aria-label="サイトメニュー"></nav><div class="nav-sep"></div><p class="sidebar-note">試験公開中。架空のテスト投稿だけを扱っています。</p></aside>
+<aside class="sidebar"><nav class="nav" id="desktop-nav" aria-label="サイトメニュー"></nav><div class="nav-sep"></div><p class="sidebar-note">投稿は管理人による確認後に掲載します。</p></aside>
 <main id="main"></main>
 <aside class="aside">
-<div class="aside-panel"><h3>掲載数（試作）</h3><div class="num" id="count"></div><p id="source-status">データを取得しています。</p></div>
+<div class="aside-panel"><h3>掲載数</h3><div class="num" id="count"></div><p id="source-status">データを取得しています。</p></div>
 <div class="aside-panel"><h3>本音について</h3><p>最新の本音を読んだり、過去の本音を探したりできます。</p></div>
 </aside>
 </div>
 <nav class="bottom-nav" id="mobile-nav" aria-label="サイトメニュー"></nav>
-<dialog id="share-dialog"><div class="dialog-head"><h2>共有用画像</h2><button class="icon-btn" id="close-modal" aria-label="閉じる"></button></div><p class="dialog-text">本音の文章を画像に変換します。Xの投稿画面を開く試験です。引用表示を確認し、画像はご自身で添付してください。自動投稿は行いません。</p><div class="share-preview" id="preview"></div><div class="modal-actions"><button class="primary" id="download-img">画像を保存</button><button id="copy-local-link">個別URLをコピー</button><button id="open-fixed-x">固定ポストを開く</button><button id="open-x-intent">X投稿画面（引用試験）</button></div><p class="dialog-text" id="img-note"></p></dialog>
+<dialog id="share-dialog"><div class="dialog-head"><h2>共有用画像</h2><button class="icon-btn" id="close-modal" aria-label="閉じる"></button></div><p class="dialog-text">画像を保存し、Xの投稿画面で本音botの固定ポストに引用して共有できます。画像はご自身で添付してください。</p><div class="share-preview" id="preview"></div><div class="modal-actions"><button class="primary" id="download-img">画像を保存</button><button id="copy-local-link">個別URLをコピー</button><button id="open-fixed-x">固定ポストを開く</button><button id="open-x-intent">X投稿画面を開く</button></div><p class="dialog-text" id="img-note"></p></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 </body>
