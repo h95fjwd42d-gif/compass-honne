@@ -183,15 +183,21 @@ function resetRandomHistory(){
  if(!getRandomProgress(posts,state).hasHistory)return;
  if(!window.confirm('ランダムで遭遇した履歴をすべて削除しますか？\n保存済みの本音や検索履歴は削除されません。'))return;
  const persisted=writeRandomState(key,{seen:[],last:null});
+ resetRandomTrail();
  render();
  toast(persisted?'ランダム履歴をリセットしました':'ランダム履歴をリセットしました（現在の画面内のみ）');
 }
-function randomHistoryPanel(){
+function randomHistoryPanel(inRandom=false){
  const state=readRandomState(randomHistoryKey()),progress=getRandomProgress(posts,state);
- const panel=el('section','random-history');panel.setAttribute('aria-label','ランダム遭遇履歴');
- const info=el('div','random-history-info');info.append(el('strong','','ランダム遭遇履歴'),el('small','',progress.encountered+' / '+progress.total+'件に遭遇済み'));
+ const panel=el('section','random-history'+(inRandom?' random-current':''));panel.setAttribute('aria-label',inRandom?'ランダム表示':'ランダム遭遇履歴');
+ const info=el('div','random-history-info');info.append(el('strong','',inRandom?'ランダム表示':'ランダム遭遇履歴'),el('small','',progress.encountered+' / '+progress.total+'件に遭遇済み'));
  const reset=btn('履歴をリセット',null,'random-reset',resetRandomHistory);reset.disabled=!progress.hasHistory;
- panel.append(info,reset);return panel;
+ panel.append(info,reset);
+ if(inRandom){
+  panel.append(el('p','random-remaining',progress.total===0?'現在掲載中の本音がありません。':progress.encountered===progress.total?'一周完了！ 次は新しい一周を開始します。':'未遭遇 '+(progress.total-progress.encountered)+'件'));
+  panel.append(el('p','random-help','下のボタンで次の未遭遇の本音へ。前への移動は過去の抽選結果を見直すだけです。'));
+ }
+ return panel;
 }
 function chooseUnseenPost(data,state,random=Math.random){
  if(!data.length)return null;
@@ -208,6 +214,33 @@ function chooseUnseenPost(data,state,random=Math.random){
  seen.add(post.id);
  return {post,state:{seen:[...seen],last:post.id},cycleReset};
 }
+// URLは通常の個別URLのまま、閲覧中のタブの履歴状態でランダム移動を識別する。
+function activeRandomTrail(){
+ const trail=history.state?.honneRandomTrail;
+ if(!Array.isArray(trail)||!trail.length||location.hash!=='#post-'+trail[trail.length-1])return null;
+ return trail;
+}
+function goRandomDetail(id,trail){
+ const hash='#post-'+id,state={honneRandomTrail:trail.slice(-500)};
+ if(location.hash===hash)history.replaceState(state,'',hash);else history.pushState(state,'',hash);
+ render();window.scrollTo(0,0);
+}
+function previousRandomIndex(trail=activeRandomTrail()){
+ if(!trail)return -1;
+ const existing=new Set(posts.map(p=>p.id));
+ for(let i=trail.length-2;i>=0;i--)if(existing.has(trail[i]))return i;
+ return -1;
+}
+function goPreviousRandom(){
+ const trail=activeRandomTrail(),index=previousRandomIndex(trail);
+ if(index<0)return;
+ // 以前の抽選結果を見直すだけなので、遭遇件数は追加しない。
+ goRandomDetail(trail[index],trail.slice(0,index+1));
+}
+function resetRandomTrail(){
+ const trail=activeRandomTrail();
+ if(trail)history.replaceState({honneRandomTrail:[trail[trail.length-1]]},'',location.href);
+}
 function openRandomPost(){
  if(!posts.length){toast('本音がありません。');return}
  const key=randomHistoryKey(),state=readRandomState(key);
@@ -215,17 +248,17 @@ function openRandomPost(){
  if(!next)return;
  writeRandomState(key,next.state);
  if(next.cycleReset)toast('全件に遭遇しました。次の一周を開始します。');
- const nextHash='#post-'+next.post.id;
- if(location.hash===nextHash){render();window.scrollTo(0,0)}else location.hash=nextHash;
+ const trail=activeRandomTrail()||[];
+ goRandomDetail(next.post.id,[...trail,next.post.id]);
 }
 const navItems=[['home','home','ホーム'],['random','shuffle','ランダム'],['saved','bookmark','保存済み'],['submit','send','本音を送る']];
-function renderNav(){for(const id of ['desktop-nav','mobile-nav']){const nav=document.getElementById(id);nav.replaceChildren();for(const [key,ic,label] of navItems){const b=btn(label,ic,'nav-btn'+(view===key?' active':''),()=>{if(key==='random'){openRandomPost()}else if(key==='submit'){openForm()}else{view=key;listView=key;search='';page=1;if(location.hash){history.pushState(null,'',location.href.split('#')[0])}render();window.scrollTo(0,0)}});b.append(el('span','',label));nav.append(b)}}}
+function renderNav(){for(const id of ['desktop-nav','mobile-nav']){const nav=document.getElementById(id);nav.replaceChildren();for(const [key,ic,label] of navItems){const b=btn(label,ic,'nav-btn'+((view===key||(key==='random'&&view==='detail'&&activeRandomTrail()))?' active':''),()=>{if(key==='random'){openRandomPost()}else if(key==='submit'){openForm()}else{view=key;listView=key;search='';page=1;if(location.hash){history.pushState(null,'',location.href.split('#')[0])}render();window.scrollTo(0,0)}});b.append(el('span','',label));nav.append(b)}}}
 function localLink(id,href=location.href){const u=new URL(href);u.search='';u.hash='';if(u.pathname.endsWith('/index.html'))u.pathname=u.pathname.slice(0,-10);u.hash='post-'+id;return u.href}
 async function copyText(t){if(location.protocol==='file:'){toast('ローカル確認中は共有用URLを取得できません。');return}try{await navigator.clipboard.writeText(t);toast('個別URLをコピーしました')}catch{const ta=el('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0;left:0;top:0';document.body.append(ta);ta.select();const ok=document.execCommand('copy');ta.remove();toast(ok?'個別URLをコピーしました':'コピーできませんでした')}}
 function toggleSaved(id,b){if(saved.has(id))saved.delete(id);else saved.add(id);let persisted=source==='sheet'?storage.set('hon-v07-live-bookmarks',[...saved]):source==='sample'&&storage.set('hon-demo-bookmarks',[...saved]);const isSaved=saved.has(id);b.classList.toggle('saved',isSaved);b.innerHTML=icon(isSaved?'saved':'bookmark');b.setAttribute('aria-label',isSaved?'保存を解除':'本音を保存');b.setAttribute('aria-pressed',String(isSaved));toast((isSaved?'保存しました':'保存を解除しました')+(persisted?'':'（現在の画面内のみ）'));if(view==='saved')render()}
 function makePost(p,full=false){
  const a=el('article','post');a.dataset.id=p.id;
- const head=el('div','post-head'),id=btn('No.'+p.id,null,'post-id',()=>{location.hash='post-'+p.id});head.append(id,el('time','date',p.date.replaceAll('-','/')));a.append(head);
+ const head=el('div','post-head'),id=btn('No.'+p.id,null,'post-id',()=>{const hash='#post-'+p.id;if(location.hash===hash)return;history.pushState(null,'',hash);render();window.scrollTo(0,0)});head.append(id,el('time','date',p.date.replaceAll('-','/')));a.append(head);
  const displayTags=postTags(p).filter(t=>t==='#自我あり'||t==='#新着'||t==='#長文');if(displayTags.length){const tagrow=el('div','post-tags');for(const t of displayTags){const b=btn(t,null,'post-tag',()=>{view='home';listView='home';search=t;page=1;history.replaceState(null,'',location.href.split('#')[0]);render();window.scrollTo(0,0)});tagrow.append(b)}a.append(tagrow)}
  const para=el('p','body');const chars=Array.from(p.body);const clipped=!full&&chars.length>150;
  para.textContent=clipped?chars.slice(0,150).join('')+'…':p.body;a.append(para);
@@ -327,6 +360,8 @@ function deletionPanel(){
 }
 // 配布した版の主な変更だけを記載する。
 const UPDATE_LOG=Object.freeze([
+ {version:'v0.8.6',date:'2026/12/20',items:['ランダム表示と番号順の表示を区別し、遭遇済み・未遭遇件数、次の抽選、履歴リセットの位置を改善。']},
+ {version:'v0.8.5',date:'2026/12/19',items:['ランダム表示の個別ページから「次のランダム」へ進んだときも遭遇履歴に加算されるよう改善。']},
  {version:'v0.8.4',date:'2026/12/19',items:['画像共有時、管理人の自我を含めるか選択できるように変更。','サイト下部に更新履歴を追加。']},
  {version:'v0.8.3',date:'2026/12/19',items:['ランダム遭遇済み件数と履歴リセット機能を追加。']},
  {version:'v0.8.2',date:'2026/12/19',items:['ランダム表示で、同じ本音に一周の間は重複して遭遇しないよう改善。']},
@@ -367,10 +402,23 @@ function footer(){
  function footerCode(label,value){if(!value)return;const item=el('div','footer-code'),heading=el('div','footer-code-label',label),line=el('div','footer-code-row');line.append(el('code','',value),btn(label+'をコピー','copy','footer-copy',async()=>{try{await navigator.clipboard.writeText(value);toast(label+'をコピーしました')}catch{const t=el('textarea');t.value=value;t.style.cssText='position:fixed;opacity:0;top:0;left:0';document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove();toast(ok?label+'をコピーしました':'コピーできませんでした。長押し・選択でコピーしてください。')}}));item.append(heading,line);creator.append(item)}
  footerCode('フレンドコード',window.HONNE_CONFIG.creatorFriendCode);footerCode('応援コード',window.HONNE_CONFIG.creatorSupportCode);cols.append(oper,creator);f.append(cols,updateLogPanel(),el('div','footer-note','コンパス本音掲示板は非公式ファンサイトです。掲載内容は投稿者個人の意見です。'));return f
 }
-function renderDetail(id){const main=document.getElementById('main');const top=el('div','detail-top');const back=btn('一覧へ戻る','left','back',()=>{history.pushState(null,'',location.href.split('#')[0]);view=listView;render();window.scrollTo(0,0)});back.append(el('span','','一覧へ戻る'));top.append(back);main.append(top);const p=posts.find(x=>x.id===id);if(!p){const e=el('div','empty');e.append(el('strong','',source==='pending'?'本音を取得中…':source==='error'?'本音を取得できませんでした':'本音が見つかりません'),el('span','',source==='pending'?'しばらくお待ちください。':source==='error'?'再取得してください。':'指定の本音は存在しないか、掲載されていません。'));main.append(e);return}main.append(makePost(p,true));if(REPORT_FORM_URL)main.append(publicLink('No.'+p.id+' の通報・削除依頼',REPORT_FORM_URL,'report-detail'));const n=el('div','detail-nav');const i=posts.indexOf(p);for(const [label,j] of [['← 前の本音',i+1],['次の本音 →',i-1]]){const b=btn(label,null,'',()=>location.hash='post-'+posts[j].id);b.disabled=!posts[j];n.append(b)}main.append(n)}
+function randomDetailNav(){
+ const n=el('div','detail-nav random-detail-nav');
+ const progress=getRandomProgress(posts,readRandomState(randomHistoryKey()));
+ const prev=btn('← 前に表示した本音',null,'random-prev',goPreviousRandom);prev.disabled=previousRandomIndex()<0;
+ const next=btn(progress.total>0&&progress.encountered===progress.total?'次の一周へ →':'次の未遭遇本音 →',null,'random-next',openRandomPost);next.disabled=!posts.length;
+ n.append(prev,next);return n;
+}
+function renderDetail(id){const main=document.getElementById('main');const top=el('div','detail-top');const back=btn('一覧へ戻る','left','back',()=>{history.pushState(null,'',location.href.split('#')[0]);view=listView;render();window.scrollTo(0,0)});back.append(el('span','','一覧へ戻る'));top.append(back);main.append(top);const inRandom=!!activeRandomTrail();if(inRandom&&['sheet','csv','sample'].includes(source))main.append(randomHistoryPanel(true));const p=posts.find(x=>x.id===id);if(!p){const e=el('div','empty');e.append(el('strong','',source==='pending'?'本音を取得中…':source==='error'?'本音を取得できませんでした':'本音が見つかりません'),el('span','',source==='pending'?'しばらくお待ちください。':source==='error'?'再取得してください。':'指定の本音は存在しないか、掲載されていません。'));main.append(e);if(inRandom&&posts.length)main.append(randomDetailNav());return}main.append(makePost(p,true));if(REPORT_FORM_URL)main.append(publicLink('No.'+p.id+' の通報・削除依頼',REPORT_FORM_URL,'report-detail'));if(inRandom){main.append(randomDetailNav())}
+ else{
+  main.append(el('p','sequence-hint','番号順の移動（ランダム遭遇履歴には加算されません）'));
+  const n=el('div','detail-nav sequence-nav'),i=posts.indexOf(p);
+  for(const [label,j] of [['← 前の本音',i+1],['次の本音 →',i-1]]){const b=btn(label,null,'',()=>{history.pushState(null,'','#post-'+posts[j].id);render();window.scrollTo(0,0)});b.disabled=!posts[j];n.append(b)}main.append(n);
+ }
+}
 function render(){const m=document.getElementById('main');m.replaceChildren();document.getElementById('count').textContent=posts.length+'件';document.getElementById('source-status').textContent=source==='sheet'?'現在の掲載数':source==='csv'?'端末内のCSV':source==='sample'?'架空サンプル':source==='pending'?'取得中':'取得できませんでした';const reload=document.getElementById('reload-posts');reload.disabled=loading;reload.textContent=loading?'取得中':'更新';
  document.getElementById('local-preview-tag').hidden=!LOCAL;
- if(LOCAL)m.append(importPanel());else if(connectionError){const error=el('section','public-error');error.setAttribute('role','status');error.append(el('p','','本音を読み込めませんでした。時間をおいて再度お試しください。'),btn('再読み込み',null,'import-btn',refreshSheet));m.append(error)}const match=location.hash.match(/^#post-(\d{4,})$/);if(match){if(view!=='detail')listView=view;view='detail';renderDetail(match[1])}else{if(view==='detail')view=listView;renderList()}if(['sheet','csv','sample'].includes(source))m.append(randomHistoryPanel());m.append(footer());renderNav()}
+ if(LOCAL)m.append(importPanel());else if(connectionError){const error=el('section','public-error');error.setAttribute('role','status');error.append(el('p','','本音を読み込めませんでした。時間をおいて再度お試しください。'),btn('再読み込み',null,'import-btn',refreshSheet));m.append(error)}const match=location.hash.match(/^#post-(\d{4,})$/);if(match){if(view!=='detail')listView=view;view='detail';renderDetail(match[1])}else{if(view==='detail')view=listView;renderList()}if(['sheet','csv','sample'].includes(source)&&!activeRandomTrail())m.append(randomHistoryPanel());m.append(footer());renderNav()}
 document.addEventListener('pointerdown',e=>{const area=document.querySelector('.search-area');if(area&&!area.contains(e.target)){const d=area.querySelector('.search-dropdown');if(d)d.hidden=true;area.querySelector('.search-open')?.setAttribute('aria-expanded','false')}});window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});window.addEventListener('popstate',render);document.getElementById('brand').onclick=()=>{view='home';listView='home';search='';page=1;history.pushState(null,'',location.href.split('#')[0]);render();window.scrollTo(0,0)};
 function wrapText(ctx,str,maxWidth){const lines=[];const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'grapheme'}):null;for(const raw of str.split('\n')){let line='';const seq=segmenter?Array.from(segmenter.segment(raw),x=>x.segment):Array.from(raw);for(const ch of seq){if(line&&ctx.measureText(line+ch).width>maxWidth){lines.push(line);line=ch}else line+=ch}lines.push(line)}return lines}
 // 本音本文と任意の管理人コメントを独立した種類の行として配置する。
