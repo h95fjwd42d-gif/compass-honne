@@ -1,0 +1,237 @@
+"use strict";
+const SVG={
+ home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+ shuffle:'<path d="M3 7h3c5 0 7 10 12 10h3m-4-4 4 4-4 4M3 17h3c2 0 4-2 5-4m2-3c2-2 3-3 5-3h3m-4-4 4 4-4 4"/>',
+ bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>', saved:'<path d="M6 4h12v17l-6-4-6 4z"/><path d="m9 10 2 2 4-4"/>',
+ send:'<path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>',
+ moon:'<path d="M20.5 15.7A9.2 9.2 0 0 1 8.3 3.5a9.2 9.2 0 1 0 12.2 12.2z"/>',
+ copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+ message:'<path d="M21 11a9 9 0 0 1-9 9H4l2.2-4A9 9 0 1 1 21 11z"/>',
+ chevron:'<path d="m6 9 6 6 6-6"/>',
+ left:'<path d="m15 18-6-6 6-6"/>',
+ close:'<path d="m6 6 12 12M18 6 6 18"/>',
+ share:'<path d="M4 17v3h16v-3M12 16V3m-5 5 5-5 5 5"/>',
+ image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>'
+};
+const icon=(name,sm=false)=>'<svg class="icon'+(sm?' sm':'')+'" viewBox="0 0 24 24" aria-hidden="true">'+SVG[name]+'</svg>';
+const initialPosts=Object.freeze([
+...Array.from({length:38},(_,i)=>{const n=45-i,topics=['ヒーローの練習','フリーバトル','味方との連携','シーズン衣装','ゲーム内の音楽','デッキ構成','カードの研究','バトルアリーナ'];const t=topics[i%topics.length];const body='架空のサンプル '+n+'：'+t+'について、もっといろいろ試してみたい。';return {id:String(n).padStart(4,'0'),date:'2026-12-'+String(19-Math.floor(i/4)).padStart(2,'0'),body:i%7===0?body+'普段の試合ではなかなか気づけないこともあると思う。いろいろな遊び方を試して、自分に合う戦い方を見つけたい。味方との連携やデッキの選び方にも工夫できる部分があるので、いつもとは少し違う構成で練習してみるのも楽しいと思う。新しい発見があると、次の試合にもつながっていく気がする。':body,comment:i%3===0?'架空の管理人コメント：そういう楽しみ方もいいね。':''}}),
+ {id:'0007',date:'2026-12-19',body:'普段使わないヒーローを練習したら、いつもの立ち回りも変わる気がする。',comment:'新しい発見があると楽しいよね。'},
+ {id:'0006',date:'2026-12-19',body:'昔のシーズン衣装を復刻してほしい。始めた時期が遅くて手に入れられなかった衣装がある。',comment:''},
+ {id:'0005',date:'2026-12-18',body:'バトアリで味方と連携がうまくいった瞬間が一番好き。勝ち負けとは別に、いい試合だったなと思える。',comment:'連携できたときのうれしさ、分かる。'},
+ {id:'0004',date:'2026-12-18',body:'初心者のころはカードの名前も効果も全然覚えられなかった。\n少しずつ覚えていくのが楽しかった。',comment:''},
+ {id:'0003',date:'2026-12-17',body:'たまにはいつもと違うデッキを試してみたい。\n\nバトルアリーナでは普段の構成を使うけど、フリーバトルでいろいろ試していると、自分では気づかなかった選択肢が見えてくる。\n新しいヒーローやカードが増えたときに、みんなが色々な工夫をしているところを見るのも好き。\n\n強い構成だけではなく、自分に合う使い方が見つかるといいなと思う。',comment:'試行錯誤するのもゲームの楽しさの一つ。'},
+ {id:'0002',date:'2026-12-16',body:'ゲーム内の音楽が好き。お気に入りの曲を聴くと、始めたころの気持ちを思い出す。',comment:''},
+ {id:'0001',date:'2026-12-15',body:'今日は楽しい試合が多かった！😊\n「ありがとう」を伝えられる場面がもっと増えたらいいな。',comment:''}
+]);
+const SHEET_CSV_URL=window.HONNE_CONFIG.csvUrl;
+const FIXED_X_URL=window.HONNE_CONFIG.fixedXUrl;
+const FORM_URL=window.HONNE_CONFIG.formUrl||'';
+const CREATOR_X_URL=window.HONNE_CONFIG.creatorXUrl||'';
+const BOT_X_URL=window.HONNE_CONFIG.botXUrl||'';
+const HERO_FINDER_URL=window.HONNE_CONFIG.heroFinderUrl||'';
+const LOCAL=location.protocol==='file:';let posts=LOCAL?initialPosts:[];
+let source=LOCAL?'sample':'pending',loading=false,lastSuccess='';
+let connectionMessage=location.protocol==='file:'?'ローカル試作：直接取得はCORS制限が確認済みです。内蔵の架空45件で操作を確認できます。':'接続待ち。公開シートの取得を開始します。',connectionError=false;
+async function fetchSheetRows(){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),12000);
+ try{
+  const u=new URL(SHEET_CSV_URL);
+  if(u.origin!=='https://docs.google.com'||!/^\/spreadsheets\/d\/e\/[A-Za-z0-9_-]+\/pub$/.test(u.pathname)||u.searchParams.get('output')!=='csv'||!/^\d+$/.test(u.searchParams.get('gid')||''))throw new Error('公開CSV URLの形式が違います');
+  const resp=await fetch(u.href,{credentials:'omit',cache:'no-store',signal:controller.signal,referrerPolicy:'no-referrer'});
+  if(!resp.ok)throw new Error('通信エラー HTTP '+resp.status);
+  const content=await resp.text();
+  if(content.length>5*1024*1024)throw new Error('試作の上限は5MBです。');
+  return decodePosts(content);
+ }finally{clearTimeout(timer)}
+}
+async function refreshSheet(){
+ if(loading)return;
+ loading=true;connectionError=false;connectionMessage='スプレッドシートから読み込み中…';render();
+ try{
+  const next=await fetchSheetRows();
+  if(source!=='sheet'){saved=new Set(storage.get('hon-v07-live-bookmarks',[]));page=1}
+  posts=next;source='sheet';
+  lastSuccess=new Date().toLocaleString('ja-JP');
+  connectionMessage=posts.length+'件を取得しました。最終取得 '+lastSuccess;
+  importStatus='CSVファイルも端末内で読み込み可能です。';
+  importError=false;
+ }catch(e){
+  connectionError=true;
+  const reason=e.name==='AbortError'?'通信がタイムアウトしました。':e.message;
+  if(!LOCAL){posts=[];source='error';connectionMessage='自動取得に失敗しました：'+reason+'\n投稿は表示せず、再取得をお待ちしています。'}else{connectionMessage='自動取得に失敗しました：'+reason+'\nローカル試作の内蔵・手動データを表示しています。'}
+ }finally{loading=false;render()}
+}
+
+let importStatus='架空サンプル45件。CSVの内容は端末内だけで処理します。',importError=false,page=1;const PAGE_SIZE=20;
+function parseCSV(input){
+ const t=input.replace(/^\uFEFF/,'');let rows=[],row=[],field='',inQuote=false,closed=false;
+ const pushField=()=>{row.push(field);field='';closed=false};
+ const pushRow=()=>{pushField();rows.push(row);row=[]};
+ for(let i=0;i<t.length;i++){
+  const c=t[i];
+  if(inQuote){if(c==='"'){if(t[i+1]==='"'){field+='"';i++}else{inQuote=false;closed=true}}else if(c==='\r'&&t[i+1]==='\n'){field+='\n';i++}else field+=c;continue}
+  if(c===','){pushField();continue}
+  if(c==='\r'||c==='\n'){if(c==='\r'&&t[i+1]==='\n')i++;pushRow();continue}
+  if(closed)throw new Error('CSVの引用符の後に不正な文字があります。');
+  if(c==='"'){if(field!=='')throw new Error('CSVの引用符の位置が不正です。');inQuote=true}
+  else field+=c;
+ }
+ if(inQuote)throw new Error('CSVの引用符が閉じられていません。');
+ if(field!==''||row.length||closed)pushRow();
+ return rows;
+}
+function decodePosts(text){
+ const rows=parseCSV(text);
+ const header=['本音番号','掲載日','本音','管理人の自我'];
+ if(!rows.length||rows[0].length!==4||header.some((v,i)=>rows[0][i].trim()!==v))throw new Error('1行目は「本音番号,掲載日,本音,管理人の自我」の4項目にしてください。');
+ const result=[],ids=new Set(),errors=[];
+ for(let i=1;i<rows.length;i++){
+  const r=rows[i],n=i+1;
+  if(r.every(v=>v.trim()===''))continue;
+  if(r.length!==4){errors.push(n+'行目：列数が4ではありません。');continue}
+  const rawId=r[0].trim(),rawDate=r[1].trim(),body=r[2],comment=r[3];
+  if(!/^\d{1,12}$/.test(rawId)||Number(rawId)<1){errors.push(n+'行目：本音番号は1以上の整数にしてください。');continue}
+  const id=String(Number(rawId)).padStart(4,'0');
+  if(ids.has(id)){errors.push(n+'行目：本音番号 '+id+' が重複しています。');continue}
+  const m=rawDate.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if(!m){errors.push(n+'行目：掲載日は YYYY/MM/DD 形式にしてください。');continue}
+  const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]),dateObj=new Date(Date.UTC(y,mo-1,d));
+  if(y<1000||y>9999||dateObj.getUTCFullYear()!==y||dateObj.getUTCMonth()!==mo-1||dateObj.getUTCDate()!==d){errors.push(n+'行目：掲載日が存在しない日付です。');continue}
+  if(!body.trim()){errors.push(n+'行目：本音が空欄です。');continue}
+  ids.add(id);result.push({id,date:m[1]+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0'),body,comment});
+ }
+ if(errors.length)throw new Error(errors.slice(0,8).join('\n')+(errors.length>8?'\nほか '+(errors.length-8)+' 件':''));
+ // ヘッダーのみの場合は、公開投稿0件として正常に扱う。
+ return result.sort((a,b)=>Number(b.id)-Number(a.id));
+}
+function importPanel(){
+ const panel=el('section','import-panel'),top=el('div','import-top');
+ top.append(el('strong','',LOCAL?'スプレッドシート連携テスト':'公開テスト・データ取得状況'));
+ const reload=btn(loading?'取得中…':'シートを更新',null,'import-btn',refreshSheet);reload.disabled=loading;
+ top.append(reload);
+ const mode=location.protocol==='file:'?'起動方式：解凍したHTML（file://）':'起動方式：ウェブサイト（'+location.protocol+'）';const connection=el('p','import-status'+(connectionError?' error':''),mode+'\n'+connectionMessage);connection.setAttribute('role','status');
+ const file=el('input');file.type='file';file.accept='.csv,text/csv';file.hidden=true;
+ const pick=btn('CSVを選択',null,'import-btn',()=>file.click());pick.disabled=loading;
+ const status=el('p','import-status'+(importError?' error':''),importStatus);status.setAttribute('role','status');
+ file.onchange=async()=>{const f=file.files[0];if(!f)return;try{if(f.size>5*1024*1024)throw new Error('試作の上限は5MBです。');const next=decodePosts(await f.text());posts=next;source='csv';connectionError=false;connectionMessage='手動CSV表示中。シートを更新するとオンラインデータに切り替わります。';importStatus=next.length+'件を読み込みました。端末内の試作のみ反映されています。';importError=false;view='home';listView='home';search='';page=1;saved=new Set();history.replaceState(null,'',location.href.split('#')[0]);render();}catch(e){importStatus='読み込みできませんでした。以前の表示を維持します。\n'+e.message;importError=true;status.textContent=importStatus;status.classList.add('error');file.value='';}};
+ if(LOCAL){top.append(pick,file);panel.append(top,connection,status)}else panel.append(top,connection);return panel;
+}
+const storage={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
+const initial=storage.get('hon-demo-theme',null);
+let dark=initial==='dark'||(!initial&&matchMedia('(prefers-color-scheme: dark)').matches);
+let saved=new Set(storage.get(LOCAL?'hon-demo-bookmarks':'hon-v07-live-bookmarks',[]));let view='home',listView='home',search='',ascending=false,sharePost=null,shareCanvases=[],toastTimer,includeComment=false;
+let recentSearches=storage.get('hon-v06-searches',[]);if(!Array.isArray(recentSearches))recentSearches=[];recentSearches=recentSearches.filter(x=>typeof x==='string').slice(0,10);
+const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n};
+function btn(label,name,cls,callback){const b=el('button',cls);b.type='button';b.setAttribute('aria-label',label);b.title=label;if(name)b.innerHTML=icon(name);else b.textContent=label;b.addEventListener('click',callback);return b}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600)}
+function theme(){document.documentElement.dataset.theme=dark?'dark':'light';const b=document.getElementById('theme');b.innerHTML=icon(dark?'sun':'moon');b.setAttribute('aria-label',dark?'ライトモードに切り替え':'ダークモードに切り替え')}
+theme();document.getElementById('theme').onclick=()=>{dark=!dark;storage.set('hon-demo-theme',dark?'dark':'light');theme()};
+document.getElementById('count').textContent=posts.length+'件';
+const navItems=[['home','home','ホーム'],['random','shuffle','ランダム'],['saved','bookmark','保存済み'],['submit','send','本音を送る']];
+function renderNav(){for(const id of ['desktop-nav','mobile-nav']){const nav=document.getElementById(id);nav.replaceChildren();for(const [key,ic,label] of navItems){const b=btn(label,ic,'nav-btn'+(view===key?' active':''),()=>{if(key==='random'){if(!posts.length){toast('本音がありません。');return}const p=posts[Math.floor(Math.random()*posts.length)];location.hash='post-'+p.id}else if(key==='submit'){openForm()}else{view=key;listView=key;search='';page=1;if(location.hash){history.pushState(null,'',location.href.split('#')[0])}render();window.scrollTo(0,0)}});b.append(el('span','',label));nav.append(b)}}}
+function localLink(id,href=location.href){const u=new URL(href);u.search='';u.hash='';if(u.pathname.endsWith('/index.html'))u.pathname=u.pathname.slice(0,-10);u.hash='post-'+id;return u.href}
+async function copyText(t){if(location.protocol==='file:'){toast('ローカル試作のため、他の人が開ける個別URLはまだありません。');return}try{await navigator.clipboard.writeText(t);toast('個別URLをコピーしました')}catch{const ta=el('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0;left:0;top:0';document.body.append(ta);ta.select();const ok=document.execCommand('copy');ta.remove();toast(ok?'個別URLをコピーしました':'コピーできませんでした')}}
+function toggleSaved(id,b){if(saved.has(id))saved.delete(id);else saved.add(id);let persisted=source==='sheet'?storage.set('hon-v07-live-bookmarks',[...saved]):source==='sample'&&storage.set('hon-demo-bookmarks',[...saved]);const isSaved=saved.has(id);b.classList.toggle('saved',isSaved);b.innerHTML=icon(isSaved?'saved':'bookmark');b.setAttribute('aria-label',isSaved?'保存を解除':'本音を保存');b.setAttribute('aria-pressed',String(isSaved));toast((isSaved?'保存しました':'保存を解除しました')+(persisted?'':'（この試作画面内のみ）'));if(view==='saved')render()}
+function makePost(p,full=false){
+ const a=el('article','post');a.dataset.id=p.id;
+ const head=el('div','post-head'),id=btn('No.'+p.id,null,'post-id',()=>{location.hash='post-'+p.id});head.append(id,el('time','date',p.date.replaceAll('-','/')));a.append(head);
+ const displayTags=postTags(p).filter(t=>t==='#自我あり'||t==='#新着'||t==='#長文');if(displayTags.length){const tagrow=el('div','post-tags');for(const t of displayTags){const b=btn(t,null,'post-tag',()=>{view='home';listView='home';search=t;page=1;history.replaceState(null,'',location.href.split('#')[0]);render();window.scrollTo(0,0)});tagrow.append(b)}a.append(tagrow)}
+ const para=el('p','body');const chars=Array.from(p.body);const clipped=!full&&chars.length>150;
+ para.textContent=clipped?chars.slice(0,150).join('')+'…':p.body;a.append(para);
+ if(clipped){const more=btn('続きを読む',null,'more-btn',()=>{const open=more.textContent==='続きを読む';para.textContent=open?p.body:chars.slice(0,150).join('')+'…';more.textContent=open?'閉じる':'続きを読む';more.setAttribute('aria-expanded',String(open))});more.setAttribute('aria-expanded','false');a.append(more)}
+ if(p.comment.trim()){const d=el('details','ego'),s=el('summary');d.open=queryParts(search).tags.includes('#自我あり');s.innerHTML=icon('message',true);s.append(el('span','','管理人の自我'));const ch=el('span','chev');ch.innerHTML=icon('chevron',true);s.append(ch);d.append(s,el('div','comment',p.comment));a.append(d)}
+ const actions=el('div','actions'),share=btn('Xに画像で共有',null,'share-btn',()=>openShare(p));share.innerHTML=icon('share',true);share.append(el('span','','Xに画像で共有'));actions.append(share);
+ actions.append(btn('個別URLをコピー','copy','icon-btn',()=>copyText(localLink(p.id))));
+ const b=btn(saved.has(p.id)?'保存を解除':'本音を保存',saved.has(p.id)?'saved':'bookmark','icon-btn'+(saved.has(p.id)?' saved':''),()=>toggleSaved(p.id,b));b.setAttribute('aria-pressed',String(saved.has(p.id)));actions.append(b);a.append(actions);return a
+}
+const norm=s=>String(s).normalize('NFKC').toLocaleLowerCase('ja');
+const TAGS=['#自我あり','#自我なし','#新着','#今週','#長文'];
+function jstDay(date=new Date()){const f=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);const get=k=>f.find(x=>x.type===k).value;return get('year')+'-'+get('month')+'-'+get('day')}
+function lengthNoNewlines(text){return Array.from(text.replace(/[\r\n]/g,'')).length}
+function postTags(p,today=jstDay()){
+ const tags=[p.comment.trim()?'#自我あり':'#自我なし'];
+ const diff=(Date.parse(today+'T00:00:00Z')-Date.parse(p.date+'T00:00:00Z'))/86400000;
+ if(diff===0)tags.push('#新着');if(diff>=0&&diff<=6)tags.push('#今週');
+ if(lengthNoNewlines(p.body)>=150)tags.push('#長文');return tags;
+}
+function queryParts(q){const tokens=norm(q).trim().split(/\s+/).filter(Boolean);return {tags:[...new Set(tokens.filter(t=>TAGS.includes(t)))],words:tokens.filter(t=>!TAGS.includes(t))}}
+function matching(data,q,{ascending=false,onlySaved=false,bookmarks=new Set(),includeComment=false,today=jstDay()}={}){
+ const {tags,words}=queryParts(q);return data.filter(p=>{
+ if(onlySaved&&!bookmarks.has(p.id))return false;
+ const pt=postTags(p,today);if(!tags.every(t=>pt.includes(t)))return false;
+ const text=norm(p.id+' '+p.body+(includeComment?' '+p.comment:''));
+ return words.every(w=>{const id=w.match(/^no\.?([0-9]+)$/);return id?Number(p.id)===Number(id[1]):text.includes(w)});
+ }).sort((a,b)=>ascending?Number(a.id)-Number(b.id):Number(b.id)-Number(a.id));
+}
+function pageData(data,pageNumber,size=20){const totalPages=Math.max(1,Math.ceil(data.length/size)),current=Math.min(totalPages,Math.max(1,pageNumber));return {totalPages,current,items:data.slice((current-1)*size,current*size),start:data.length?(current-1)*size+1:0,end:Math.min(current*size,data.length)}}
+function filtered(){return matching(posts,search,{ascending,onlySaved:view==='saved',bookmarks:saved,includeComment})}
+function rememberSearch(){const q=search.trim();if(!q)return;recentSearches=[q,...recentSearches.filter(x=>x!==q)].slice(0,10);storage.set('hon-v06-searches',recentSearches)}
+function removeHistory(q){recentSearches=recentSearches.filter(x=>x!==q);storage.set('hon-v06-searches',recentSearches)}
+function fillList(){
+ const list=document.getElementById('posts');if(!list)return;
+ const data=filtered(),p=pageData(data,page,PAGE_SIZE);page=p.current;
+ document.getElementById('results').textContent=data.length+'件の本音'+(data.length?'（'+p.start+'〜'+p.end+'件を表示）':'');
+ list.replaceChildren();
+ const pager=document.getElementById('pagination');pager.replaceChildren();
+ if(!data.length){const e=el('div','empty');e.append(el('strong','',source==='pending'?'本音を取得中…':source==='error'?'本音を取得できませんでした':view==='saved'&&!search?'保存済みの本音はありません':'本音が見つかりません'),el('span','',source==='pending'?'しばらくお待ちください。':source==='error'?'シートを更新して再度お試しください。':view==='saved'&&!search?'気になる本音の保存マークを押すと、ここに表示されます。':'別の言葉やタグで検索してください。'));list.append(e);return}
+ for(const x of p.items)list.append(makePost(x));
+ if(p.totalPages<=1)return;
+ const go=n=>{page=n;fillList();window.scrollTo(0,0)};
+ const prev=btn('前のページ','left','page-button',()=>go(page-1));prev.disabled=page===1;pager.append(prev);
+ const nums=[...new Set([1,page-1,page,page+1,p.totalPages].filter(n=>n>=1&&n<=p.totalPages))].sort((a,b)=>a-b);
+ for(let i=0;i<nums.length;i++){const n=nums[i];if(i&&n>nums[i-1]+1)pager.append(el('span','','…'));const b=btn(String(n),null,'page-button'+(n===page?' selected':''),()=>go(n));b.setAttribute('aria-label',n+'ページ');if(n===page)b.setAttribute('aria-current','page');pager.append(b)}
+ const next=btn('次のページ',null,'page-button',()=>go(page+1));next.textContent='›';next.disabled=page===p.totalPages;pager.append(next)
+}
+function renderList(){
+ const main=document.getElementById('main'),area=el('section','search-area'),searchbox=el('div','search-box'),drop=el('div','search-dropdown');drop.hidden=true;
+ const input=el('input');input.type='search';input.placeholder='本音のキーワード・番号を検索';input.setAttribute('aria-label','本音を検索');input.value=search;
+ const open=btn('タグ・検索履歴','search','search-open',()=>{drop.hidden=!drop.hidden;if(!drop.hidden)drawOptions()});open.setAttribute('aria-expanded','false');
+ function setOpen(v){drop.hidden=!v;open.setAttribute('aria-expanded',String(v));if(v)drawOptions()}
+ open.onclick=null; // button helper owns its listener
+ open.addEventListener('click',()=>open.setAttribute('aria-expanded',String(!drop.hidden)));
+ searchbox.append(open,input);
+ const clear=btn('検索をクリア','close','',()=>{input.value='';search='';page=1;fillList();setOpen(true);input.focus()});searchbox.append(clear);
+ const active=el('div','active-tags');
+ function drawActive(){active.replaceChildren();for(const t of queryParts(search).tags){const b=btn(t+' ×',null,'filter-chip active',()=>toggleTag(t));active.append(b)}}
+ function update(q,commit=false){search=q;input.value=q;page=1;if(commit)rememberSearch();drawActive();fillList();if(!drop.hidden)drawOptions()}
+ function toggleTag(t){let words=norm(search).trim().split(/\s+/).filter(Boolean);if(words.includes(t))words=words.filter(x=>x!==t);else{if(t==='#自我あり')words=words.filter(x=>x!=='#自我なし');if(t==='#自我なし')words=words.filter(x=>x!=='#自我あり');words.push(t)}update(words.join(' '));}
+ function drawOptions(){
+  drop.replaceChildren();drop.append(el('div','search-subhead','絞り込み'));const chiprow=el('div','tag-buttons');
+  for(const t of TAGS){const b=btn(t,null,'filter-chip'+(queryParts(search).tags.includes(t)?' active':''),()=>toggleTag(t));b.setAttribute('aria-pressed',String(queryParts(search).tags.includes(t)));chiprow.append(b)}drop.append(chiprow);
+  const lab=el('label','include-comment'),cb=el('input');cb.type='checkbox';cb.checked=includeComment;cb.onchange=()=>{includeComment=cb.checked;page=1;fillList()};lab.append(cb,document.createTextNode('管理人の自我も検索する'));drop.append(lab);
+  const rh=el('div','search-subhead');rh.append(el('span','','最近の検索'));const all=btn('履歴を削除',null,'quiet-button',()=>{recentSearches=[];storage.set('hon-v06-searches',[]);drawOptions()});all.disabled=!recentSearches.length;rh.append(all);drop.append(rh);
+  if(!recentSearches.length)drop.append(el('p','import-status','Enterで確定した検索を端末内に保存します。'));
+  for(const term of recentSearches){const line=el('div','history-line');line.append(btn(term,null,'history-query',()=>{update(term,true);setOpen(false)}),btn('履歴から削除','close','history-remove',()=>{removeHistory(term);drawOptions()}));drop.append(line)}
+ }
+ input.addEventListener('focus',()=>setOpen(true));input.oninput=()=>{search=input.value;page=1;drawActive();fillList();if(!drop.hidden)drawOptions()};input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();rememberSearch();setOpen(false);input.blur()}else if(e.key==='Escape'){setOpen(false);input.blur()}};
+ area.addEventListener('focusout',e=>{if(e.relatedTarget&&!area.contains(e.relatedTarget))setOpen(false)});
+ area.append(searchbox,active,drop);drawActive();
+ const head=el('div','list-top'),left=el('div');left.append(el('h1','',view==='saved'?'保存済み':'最新の本音'));const count=el('small');count.id='results';count.setAttribute('aria-live','polite');left.append(count);head.append(left);const sort=el('select','sort');sort.setAttribute('aria-label','並び順');for(const [v,t] of [['new','新しい順'],['old','古い順']]){const op=el('option','',t);op.value=v;sort.append(op)}sort.value=ascending?'old':'new';sort.onchange=()=>{ascending=sort.value==='old';page=1;fillList()};head.append(sort);const list=el('div','posts');list.id='posts';const pager=el('nav','pagination');pager.id='pagination';pager.setAttribute('aria-label','ページ切り替え');main.append(area,head,list,pager);fillList()
+}
+function openForm(){if(FORM_URL){window.open(FORM_URL,'_blank','noopener,noreferrer')}else{const callout=document.getElementById('form-callout');if(callout)callout.scrollIntoView({behavior:'smooth'});toast('回答者用フォームのURLは準備中です。')}}
+function footer(){
+ const f=el('footer','site-footer'),call=el('section','form-callout');call.id='form-callout';
+ call.append(el('h2','','あなたの本音を聞かせてください'),el('p','','#コンパスについて思っていることを募集しています。'));
+ const c=btn(FORM_URL?'本音を送る（Googleフォーム）':'本音を送る（リンク準備中）','send','large-form',openForm);c.append(el('span','',c.getAttribute('aria-label')));call.append(c);f.append(call);
+ const cols=el('div','footer-links'),oper=el('div'),creator=el('div');oper.append(el('p','footer-joke','↓給料出せ'),el('h3','','運営'),el('p','','コンパス本音bot'));creator.append(el('h3','','製作者（'+(window.HONNE_CONFIG.creatorName||'みつを')+'）'));
+ function link(parent,label,url){if(!url)return;const a=el('a','',label+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';parent.append(a)}
+ link(oper,'Xアカウント',BOT_X_URL);link(creator,'製作者（みつを）のXアカウント',CREATOR_X_URL);link(creator,'非公式キャラ診断（タココまで）',HERO_FINDER_URL);
+ function footerCode(label,value){if(!value)return;const item=el('div','footer-code'),heading=el('div','footer-code-label',label),line=el('div','footer-code-row');line.append(el('code','',value),btn(label+'をコピー','copy','footer-copy',async()=>{try{await navigator.clipboard.writeText(value);toast(label+'をコピーしました')}catch{const t=el('textarea');t.value=value;t.style.cssText='position:fixed;opacity:0;top:0;left:0';document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove();toast(ok?label+'をコピーしました':'コピーできませんでした。長押し・選択でコピーしてください。')}}));item.append(heading,line);creator.append(item)}
+ footerCode('フレンドコード',window.HONNE_CONFIG.creatorFriendCode);footerCode('応援コード',window.HONNE_CONFIG.creatorSupportCode);cols.append(oper,creator);f.append(cols,el('div','footer-note','コンパス本音掲示板は非公式ファンサイトです。｜ 公開試験 v0.7（架空データ）'));return f
+}
+function renderDetail(id){const main=document.getElementById('main');const top=el('div','detail-top');const back=btn('一覧へ戻る','left','back',()=>{history.pushState(null,'',location.href.split('#')[0]);view=listView;render();window.scrollTo(0,0)});back.append(el('span','','一覧へ戻る'));top.append(back);main.append(top);const p=posts.find(x=>x.id===id);if(!p){const e=el('div','empty');e.append(el('strong','',source==='pending'?'本音を取得中…':source==='error'?'本音を取得できませんでした':'本音が見つかりません'),el('span','',source==='pending'?'しばらくお待ちください。':source==='error'?'再取得してください。':'指定の本音は存在しないか、掲載されていません。'));main.append(e);return}main.append(makePost(p,true));const n=el('div','detail-nav');const i=posts.indexOf(p);for(const [label,j] of [['← 前の本音',i+1],['次の本音 →',i-1]]){const b=btn(label,null,'',()=>location.hash='post-'+posts[j].id);b.disabled=!posts[j];n.append(b)}main.append(n)}
+function render(){const m=document.getElementById('main');m.replaceChildren();document.getElementById('count').textContent=posts.length+'件';document.getElementById('source-status').textContent=source==='sheet'?'公開テストシートから取得しました。':source==='csv'?'端末内でCSVを読み込みました。':source==='sample'?'内蔵の架空サンプルを表示しています。':source==='pending'?'データ取得中です。':'未取得です。';m.append(importPanel());const match=location.hash.match(/^#post-(\d{4,})$/);if(match){if(view!=='detail')listView=view;view='detail';renderDetail(match[1])}else{if(view==='detail')view=listView;renderList()}m.append(footer());renderNav()}
+document.addEventListener('pointerdown',e=>{const area=document.querySelector('.search-area');if(area&&!area.contains(e.target)){const d=area.querySelector('.search-dropdown');if(d)d.hidden=true;area.querySelector('.search-open')?.setAttribute('aria-expanded','false')}});window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});window.addEventListener('popstate',render);document.getElementById('brand').onclick=()=>{view='home';listView='home';search='';page=1;history.pushState(null,'',location.href.split('#')[0]);render();window.scrollTo(0,0)};
+function wrapText(ctx,str,maxWidth){const lines=[];const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'grapheme'}):null;for(const raw of str.split('\n')){let line='';const seq=segmenter?Array.from(segmenter.segment(raw),x=>x.segment):Array.from(raw);for(const ch of seq){if(line&&ctx.measureText(line+ch).width>maxWidth){lines.push(line);line=ch}else line+=ch}lines.push(line)}return lines}
+function generateImages(p){const W=960,pad=62,lineH=49,font='32px system-ui, "Noto Sans JP", Meiryo, sans-serif';const scratch=document.createElement('canvas');const c=scratch.getContext('2d');c.font=font;const lines=wrapText(c,p.body,W-2*pad);const perPage=21;const pages=[];for(let i=0;i<lines.length;i+=perPage)pages.push(lines.slice(i,i+perPage));return pages.map((page,i)=>{const cv=document.createElement('canvas');cv.width=W;cv.height=Math.max(490,200+page.length*lineH+104);const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,cv.height);ctx.fillStyle='#16796e';ctx.fillRect(0,0,12,cv.height);ctx.fillStyle='#16796e';ctx.font='bold 25px system-ui, Meiryo, sans-serif';ctx.fillText('コンパス本音bot',pad,70);ctx.fillStyle='#667085';ctx.font='22px system-ui, Meiryo, sans-serif';ctx.fillText('No.'+p.id+'  /  '+p.date,pad,106);ctx.strokeStyle='#e3e7ec';ctx.beginPath();ctx.moveTo(pad,132);ctx.lineTo(W-pad,132);ctx.stroke();ctx.fillStyle='#1f2937';ctx.font=font;page.forEach((l,j)=>ctx.fillText(l,pad,186+j*lineH));ctx.strokeStyle='#e3e7ec';ctx.beginPath();ctx.moveTo(pad,cv.height-100);ctx.lineTo(W-pad,cv.height-100);ctx.stroke();ctx.fillStyle='#667085';ctx.font='21px system-ui, Meiryo, sans-serif';ctx.fillText('コンパス本音掲示板 ｜ 試験サンプル'+(pages.length>1?'  '+(i+1)+'/'+pages.length:''),pad,cv.height-57);return cv})}
+const dialog=document.getElementById('share-dialog');document.getElementById('close-modal').innerHTML=icon('close');document.getElementById('close-modal').onclick=()=>dialog.close();
+function openShare(p){sharePost=p;shareCanvases=generateImages(p);const preview=document.getElementById('preview');preview.replaceChildren(...shareCanvases);document.getElementById('img-note').textContent='画像 '+shareCanvases.length+'枚。管理人の自我は含めていません。画像を保存してから、X投稿画面で引用表示を確認し、画像を添付してください。';dialog.showModal()}
+document.getElementById('download-img').onclick=()=>{for(const [i,cv] of shareCanvases.entries()){const a=el('a');a.download='honne-'+sharePost.id+'-'+(i+1)+'.png';a.href=cv.toDataURL('image/png');a.click()}toast('画像の保存処理を開始しました')};
+document.getElementById('copy-local-link').onclick=()=>copyText(localLink(sharePost.id));document.getElementById('open-fixed-x').onclick=()=>window.open(FIXED_X_URL,'_blank','noopener,noreferrer');
+function quoteTestIntent(id,href=location.href,fixed=FIXED_X_URL){const intent=new URL('https://x.com/intent/tweet');intent.searchParams.set('text',localLink(id,href));intent.searchParams.set('url',fixed);return intent.href}
+document.getElementById('open-x-intent').onclick=()=>{if(LOCAL||source!=='sheet'||!sharePost){toast('公開試験ページで実際に取得した投稿のみ共有できます。');return}window.open(quoteTestIntent(sharePost.id),'_blank','noopener,noreferrer')};
+render();if(location.protocol!=='file:')refreshSheet();
